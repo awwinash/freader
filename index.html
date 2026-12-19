@@ -1,0 +1,3087 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="paper">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#f4ecd8" id="meta-theme-color" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="freader" />
+  <meta name="description" content="Mobile-first PDF book reader with uniform article reflow, exact scroll memory, and built-in English-Hindi dictionary." />
+  <title>freader — Calm PDF Book Reader</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Noto+Sans+Devanagari:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+
+  <!-- PDF.js 3.11.174 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+
+  <style>
+    :root,
+    html[data-theme="paper"] {
+      --bg: #f4ecd8;
+      --bg-surface: #ece2c9;
+      --bg-elevated: #faf4e6;
+      --bg-chrome: rgba(244, 236, 216, 0.92);
+      --text: #3b2f23;
+      --text-muted: #6e5c49;
+      --border: rgba(59, 47, 35, 0.14);
+      --border-strong: rgba(59, 47, 35, 0.25);
+      --accent: #a65232;
+      --accent-soft: rgba(166, 82, 50, 0.12);
+      --accent-text: #ffffff;
+      --highlight: rgba(196, 122, 44, 0.28);
+      --mark-bg: rgba(217, 155, 67, 0.38);
+      --shadow: 0 10px 30px rgba(45, 33, 22, 0.12);
+    }
+
+    html[data-theme="light"] {
+      --bg: #ffffff;
+      --bg-surface: #f4f5f7;
+      --bg-elevated: #ffffff;
+      --bg-chrome: rgba(255, 255, 255, 0.92);
+      --text: #1f2937;
+      --text-muted: #5b6472;
+      --border: rgba(17, 24, 39, 0.1);
+      --border-strong: rgba(17, 24, 39, 0.2);
+      --accent: #2563eb;
+      --accent-soft: rgba(37, 99, 235, 0.1);
+      --accent-text: #ffffff;
+      --highlight: rgba(37, 99, 235, 0.22);
+      --mark-bg: rgba(250, 204, 21, 0.45);
+      --shadow: 0 10px 30px rgba(15, 23, 42, 0.1);
+    }
+
+    html[data-theme="dark"] {
+      --bg: #121212;
+      --bg-surface: #1e1e1e;
+      --bg-elevated: #232323;
+      --bg-chrome: rgba(18, 18, 18, 0.92);
+      --text: #e5e7eb;
+      --text-muted: #9ca3af;
+      --border: rgba(255, 255, 255, 0.1);
+      --border-strong: rgba(255, 255, 255, 0.2);
+      --accent: #d9825b;
+      --accent-soft: rgba(217, 130, 91, 0.16);
+      --accent-text: #121212;
+      --highlight: rgba(217, 130, 91, 0.32);
+      --mark-bg: rgba(217, 130, 91, 0.36);
+      --shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    /* Subtle matte paper grain texture for Paper theme */
+    html[data-theme="paper"] body::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0.045;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180' viewBox='0 0 180 180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
+    }
+
+    #app-root {
+      position: relative;
+      z-index: 1;
+      min-height: 100vh;
+    }
+
+    .pt-safe {
+      padding-top: max(0.5rem, env(safe-area-inset-top));
+    }
+
+    .pb-safe {
+      padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+    }
+
+    .pt-safe-header {
+      padding-top: env(safe-area-inset-top);
+    }
+
+    .pb-safe-footer {
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .surface-card {
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border);
+    }
+
+    .surface-muted {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border);
+    }
+
+    .chrome-bar {
+      background-color: var(--bg-chrome);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border-color: var(--border);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+    }
+
+    .chrome-hidden-top {
+      transform: translateY(-105%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .chrome-hidden-bottom {
+      transform: translateY(105%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    /* Typography for reader prose */
+    .reader-prose {
+      font-family: var(--reader-font, 'Lora', Georgia, serif);
+      font-size: var(--reader-size, 18px);
+      line-height: var(--reader-lh, 1.7);
+      text-align: var(--reader-align, left);
+      max-width: var(--reader-width, 680px);
+      margin-left: auto;
+      margin-right: auto;
+      word-wrap: break-word;
+      overflow-wrap: break-word;
+      hyphens: auto;
+    }
+
+    .reader-prose.read-select-lock {
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    .reader-prose.copy-mode {
+      user-select: text;
+      -webkit-user-select: text;
+      -webkit-touch-callout: default;
+    }
+
+    .reader-prose p {
+      margin: 0 0 1.05em 0;
+    }
+
+    .reader-prose h1 {
+      font-size: 1.48em;
+      font-weight: 700;
+      line-height: 1.28;
+      margin: 1.35em 0 0.55em 0;
+      letter-spacing: -0.015em;
+    }
+
+    .reader-prose h2 {
+      font-size: 1.2em;
+      font-weight: 600;
+      line-height: 1.35;
+      margin: 1.2em 0 0.48em 0;
+    }
+
+    .reader-prose ul {
+      margin: 0.4em 0 1.1em 0;
+      padding-left: 1.35em;
+      list-style-type: disc;
+    }
+
+    .reader-prose li {
+      margin-bottom: 0.4em;
+    }
+
+    .reader-prose .hf-line {
+      font-family: 'Inter', sans-serif;
+      font-size: 0.72em;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      opacity: 0.75;
+      margin: 0.3em 0 0.8em 0;
+      text-align: center;
+    }
+
+    body.hide-hf .hf-line {
+      display: none !important;
+    }
+
+    .font-hindi {
+      font-family: 'Noto Sans Devanagari', 'Inter', sans-serif;
+    }
+
+    .page-divider {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin: 2rem 0 1.25rem 0;
+      color: var(--text-muted);
+      font-family: 'Inter', sans-serif;
+      font-size: 0.75rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .page-divider::before,
+    .page-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background-color: var(--border);
+    }
+
+    .word-flash {
+      position: fixed;
+      pointer-events: none;
+      z-index: 45;
+      border-radius: 5px;
+      background-color: var(--highlight);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+      transition: opacity 0.25s ease;
+    }
+
+    mark.search-mark {
+      background-color: var(--mark-bg);
+      color: inherit;
+      padding: 0 2px;
+      border-radius: 3px;
+    }
+
+    /* Range sliders */
+    input[type="range"].freader-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      outline: none;
+    }
+
+    input[type="range"].freader-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: var(--accent);
+      cursor: pointer;
+      border: 2px solid var(--bg-elevated);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+    }
+
+    input[type="range"].freader-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: var(--accent);
+      cursor: pointer;
+      border: 2px solid var(--bg-elevated);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+    }
+
+    /* Backdrop & bottom sheets */
+    .overlay-backdrop {
+      position: fixed;
+      inset: 0;
+      background-color: rgba(0, 0, 0, 0.42);
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+    }
+
+    .overlay-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .bottom-sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      max-height: 86vh;
+      background-color: var(--bg-elevated);
+      color: var(--text);
+      border-top: 1px solid var(--border);
+      border-radius: 20px 20px 0 0;
+      box-shadow: var(--shadow);
+      z-index: 70;
+      transform: translateY(105%);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .bottom-sheet.open {
+      transform: translateY(0);
+    }
+
+    .side-drawer {
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      right: 0;
+      width: min(380px, 92vw);
+      background-color: var(--bg-elevated);
+      color: var(--text);
+      border-left: 1px solid var(--border);
+      box-shadow: var(--shadow);
+      z-index: 70;
+      transform: translateX(105%);
+      transition: transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .side-drawer.open {
+      transform: translateX(0);
+    }
+
+    .center-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+
+    .center-modal.open {
+      pointer-events: auto;
+      opacity: 1;
+    }
+
+    .center-modal-card {
+      background-color: var(--bg-elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow);
+      width: 100%;
+      max-width: 440px;
+      max-height: 90vh;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Dropzone active state */
+    .dropzone-active {
+      border-color: var(--accent) !important;
+      background-color: var(--accent-soft) !important;
+    }
+
+    /* Accent button */
+    .btn-accent {
+      background-color: var(--accent);
+      color: var(--accent-text);
+    }
+
+    .btn-accent:hover {
+      filter: brightness(1.06);
+    }
+
+    /* Toast */
+    #toast-container {
+      position: fixed;
+      left: 50%;
+      bottom: max(5.2rem, calc(env(safe-area-inset-bottom) + 4.5rem));
+      transform: translateX(-50%);
+      z-index: 95;
+      pointer-events: none;
+      width: max-content;
+      max-width: 90vw;
+    }
+
+    .toast-pill {
+      background-color: #1f1f1f;
+      color: #f9fafb;
+      padding: 0.55rem 1rem;
+      border-radius: 999px;
+      font-size: 0.84rem;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      animation: toastIn 0.22s ease;
+    }
+
+    html[data-theme="dark"] .toast-pill {
+      background-color: #f3f4f6;
+      color: #111827;
+    }
+
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Toggle switch */
+    .toggle-track {
+      width: 44px;
+      height: 24px;
+      border-radius: 999px;
+      background-color: var(--border-strong);
+      position: relative;
+      transition: background-color 0.2s ease;
+      flex-shrink: 0;
+    }
+
+    .toggle-track.on {
+      background-color: var(--accent);
+    }
+
+    .toggle-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background-color: #ffffff;
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      transition: transform 0.2s ease;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+
+    .toggle-track.on .toggle-thumb {
+      transform: translateX(20px);
+    }
+  </style>
+</head>
+<body>
+  <div id="app-root">
+    <!-- ==================== LIBRARY HOME VIEW ==================== -->
+    <div id="library-view" class="min-h-screen flex flex-col">
+      <!-- Sticky Library Header -->
+      <header class="sticky top-0 z-30 chrome-bar border-b pt-safe-header">
+        <div class="max-w-3xl mx-auto px-4 h-14 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <img src="./icon-192.png" alt="freader" class="w-8 h-8 rounded-lg border shrink-0" style="border-color: var(--border);" onerror="this.style.display='none'" />
+            <div class="leading-tight min-w-0">
+              <h1 class="text-lg font-bold tracking-tight truncate">freader</h1>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="install-pwa-btn" type="button" class="hidden px-2.5 py-1.5 rounded-lg text-xs font-medium btn-accent">
+              Install
+            </button>
+            <button id="lib-theme-btn" type="button" aria-label="Cycle theme" title="Switch theme" class="h-9 px-2.5 rounded-lg flex items-center gap-1.5 text-xs font-medium surface-muted hover:opacity-90 active:scale-95 transition">
+              <span id="lib-theme-icon" class="text-sm leading-none">📜</span>
+              <span id="lib-theme-label" class="hidden sm:inline">Paper</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Tabs: Library | Saved Words -->
+        <div class="max-w-3xl mx-auto px-4 flex gap-5 text-sm font-medium">
+          <button id="tab-library-btn" type="button" class="pb-2.5 pt-1 border-b-2 transition" style="border-color: var(--accent); color: var(--text);">
+            Library
+          </button>
+          <button id="tab-vocab-btn" type="button" class="pb-2.5 pt-1 border-b-2 border-transparent flex items-center gap-1.5 transition" style="color: var(--text-muted);">
+            <span>Saved Words</span>
+            <span id="vocab-count-badge" class="text-[11px] px-1.5 py-0.5 rounded-full font-semibold" style="background-color: var(--accent-soft); color: var(--accent);">0</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Library Content -->
+      <main class="flex-1 max-w-3xl w-full mx-auto px-4 py-5 pb-safe">
+        <!-- Library Tab Panel -->
+        <section id="panel-library" class="space-y-5">
+          <!-- Continue Reading Banner -->
+          <div id="continue-banner" class="hidden rounded-2xl p-4 surface-card shadow-sm">
+            <div class="flex items-start justify-between gap-3">
+              <div class="min-w-0 flex-1">
+                <p class="text-[11px] font-semibold uppercase tracking-wider mb-1" style="color: var(--accent);">Continue Reading</p>
+                <h2 id="continue-title" class="text-base font-semibold truncate"></h2>
+                <p id="continue-meta" class="text-xs mt-1" style="color: var(--text-muted);"></p>
+                <div class="mt-2.5 h-1.5 rounded-full overflow-hidden" style="background-color: var(--border);">
+                  <div id="continue-progress-bar" class="h-full rounded-full transition-all" style="background-color: var(--accent); width: 0%;"></div>
+                </div>
+              </div>
+              <button id="continue-resume-btn" type="button" class="shrink-0 self-center px-4 py-2 rounded-xl text-sm font-semibold btn-accent active:scale-95 transition">
+                Resume
+              </button>
+            </div>
+          </div>
+
+          <!-- Upload Dropzone -->
+          <div id="dropzone" class="rounded-2xl border-2 border-dashed p-5 text-center transition cursor-pointer surface-muted" style="border-color: var(--border-strong);">
+            <input id="pdf-file-input" type="file" accept="application/pdf,.pdf" class="hidden" />
+            <div class="w-10 h-10 mx-auto mb-2.5 rounded-xl flex items-center justify-center" style="background-color: var(--accent-soft); color: var(--accent);">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 16V4m0 0l-4 4m4-4l4 4M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2" />
+              </svg>
+            </div>
+            <p class="text-sm font-semibold">Import a PDF Book</p>
+            <p class="text-xs mt-1" style="color: var(--text-muted);">Tap to browse or drag &amp; drop any PDF (100% client-side, private)</p>
+            <button id="pick-pdf-btn" type="button" class="mt-3 px-4 py-2 rounded-xl text-xs font-semibold btn-accent active:scale-95 transition">
+              Choose PDF File
+            </button>
+          </div>
+
+          <!-- Bookshelf List -->
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">Your Books</h2>
+              <span id="book-count-label" class="text-xs" style="color: var(--text-muted);">0 books</span>
+            </div>
+            <div id="books-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5"></div>
+          </div>
+
+          <!-- Tip Card -->
+          <div class="rounded-2xl p-3.5 surface-muted text-xs leading-relaxed" style="color: var(--text-muted);">
+            <strong style="color: var(--text);">Tip:</strong> Inside any book, <strong style="color: var(--text);">long-press</strong> a word on mobile (or <strong style="color: var(--text);">double-click</strong> on desktop) for instant English + Hindi definitions, pronunciation, and offline caching.
+          </div>
+        </section>
+
+        <!-- Saved Words Tab Panel -->
+        <section id="panel-vocab" class="hidden space-y-4">
+          <div class="flex flex-col sm:flex-row gap-2.5 sm:items-center">
+            <div class="relative flex-1">
+              <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2" style="color: var(--text-muted);" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="7" />
+                <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
+              </svg>
+              <input id="vocab-filter-input" type="search" placeholder="Filter saved words, Hindi, or book..." class="w-full pl-9 pr-3 py-2.5 rounded-xl text-sm surface-card outline-none focus:ring-2" style="--tw-ring-color: var(--accent);" />
+            </div>
+            <button id="export-csv-btn" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold btn-accent shrink-0 flex items-center justify-center gap-1.5 active:scale-95 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5 5 5-5M12 15V3" />
+              </svg>
+              Export CSV
+            </button>
+          </div>
+
+          <div id="vocab-list" class="space-y-2.5"></div>
+        </section>
+      </main>
+    </div>
+
+    <!-- ==================== READER VIEW ==================== -->
+    <div id="reader-view" class="hidden min-h-screen flex flex-col">
+      <!-- Razor-thin Top Progress Bar -->
+      <div class="fixed top-0 left-0 right-0 z-50 h-[3px]" style="background-color: var(--border);">
+        <div id="reader-top-progress" class="h-full transition-all duration-150" style="background-color: var(--accent); width: 0%;"></div>
+      </div>
+
+      <!-- Auto-hiding Reader Header -->
+      <header id="reader-header" class="fixed top-0 left-0 right-0 z-40 chrome-bar border-b pt-safe-header">
+        <div class="max-w-4xl mx-auto px-2 sm:px-4 h-13 py-1.5 flex items-center justify-between gap-1">
+          <div class="flex items-center gap-1 min-w-0 flex-1">
+            <button id="reader-back-btn" type="button" aria-label="Back to library" class="w-9 h-9 rounded-lg flex items-center justify-center shrink-0 hover:opacity-80 active:scale-95 transition">
+              <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+            <h2 id="reader-book-title" class="text-sm font-semibold truncate pr-2"></h2>
+          </div>
+
+          <div class="flex items-center gap-0.5 shrink-0">
+            <button id="reader-search-btn" type="button" aria-label="Search in book" title="Search" class="w-9 h-9 rounded-lg flex items-center justify-center hover:opacity-80 active:scale-95 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <circle cx="11" cy="11" r="7" />
+                <path stroke-linecap="round" d="M20 20l-3.5-3.5" />
+              </svg>
+            </button>
+            <button id="reader-bookmark-btn" type="button" aria-label="Bookmark current page" title="Bookmark page" class="w-9 h-9 rounded-lg flex items-center justify-center hover:opacity-80 active:scale-95 transition">
+              <svg id="reader-bookmark-icon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+              </svg>
+            </button>
+            <button id="reader-toc-btn" type="button" aria-label="Contents and bookmarks" title="Contents & Bookmarks" class="w-9 h-9 rounded-lg flex items-center justify-center hover:opacity-80 active:scale-95 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h10" />
+              </svg>
+            </button>
+            <button id="reader-aa-btn" type="button" aria-label="Typography settings" title="Typography" class="h-9 px-2 rounded-lg flex items-center justify-center text-sm font-serif font-semibold hover:opacity-80 active:scale-95 transition">
+              Aa
+            </button>
+            <button id="reader-theme-btn" type="button" aria-label="Cycle theme" title="Switch theme" class="w-9 h-9 rounded-lg flex items-center justify-center text-sm hover:opacity-80 active:scale-95 transition">
+              <span id="reader-theme-icon">📜</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Reading Canvas -->
+      <main id="reader-scroll-area" class="flex-1 w-full px-4 sm:px-6 pt-20 pb-32">
+        <!-- Prev Batch Button -->
+        <div id="batch-prev-wrap" class="max-w-2xl mx-auto mb-5 flex justify-center">
+          <button id="batch-prev-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-medium surface-muted hover:opacity-90 active:scale-95 transition">
+            ← Previous Pages
+          </button>
+        </div>
+
+        <!-- Reflowed Article Prose (NO per-word spans!) -->
+        <article id="reader-content" class="reader-prose read-select-lock"></article>
+
+        <!-- Next Batch Button -->
+        <div id="batch-next-wrap" class="max-w-2xl mx-auto mt-10 mb-6 flex justify-center">
+          <button id="batch-next-btn" type="button" class="px-5 py-2.5 rounded-xl text-sm font-semibold btn-accent active:scale-95 transition">
+            Next Pages →
+          </button>
+        </div>
+      </main>
+
+      <!-- Auto-hiding Reader Footer -->
+      <footer id="reader-footer" class="fixed bottom-0 left-0 right-0 z-40 chrome-bar border-t pb-safe-footer">
+        <div class="max-w-3xl mx-auto px-4 pt-2.5 pb-2.5">
+          <div class="flex items-center gap-3">
+            <button id="footer-prev-btn" type="button" aria-label="Previous page batch" class="w-8 h-8 rounded-lg flex items-center justify-center surface-muted shrink-0 active:scale-95 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+              </svg>
+            </button>
+
+            <input id="page-scrubber" type="range" min="1" max="1" value="1" class="freader-slider flex-1" aria-label="Page scrubber" />
+
+            <button id="footer-next-btn" type="button" aria-label="Next page batch" class="w-8 h-8 rounded-lg flex items-center justify-center surface-muted shrink-0 active:scale-95 transition">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="mt-2 flex items-center justify-between text-xs" style="color: var(--text-muted);">
+            <button id="jump-page-trigger" type="button" class="font-semibold hover:underline" style="color: var(--text);">
+              Page 1 of 1
+            </button>
+            <span id="reader-time-left">~1 min left</span>
+          </div>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- ==================== GLOBAL BACKDROP ==================== -->
+  <div id="overlay-backdrop" class="overlay-backdrop"></div>
+
+  <!-- ==================== DICTIONARY BOTTOM SHEET ==================== -->
+  <div id="dict-sheet" class="bottom-sheet pb-safe" role="dialog" aria-label="Dictionary">
+    <div class="flex justify-center pt-2.5 pb-1 shrink-0">
+      <div class="w-10 h-1 rounded-full" style="background-color: var(--border-strong);"></div>
+    </div>
+
+    <!-- Header & Manual Search -->
+    <div class="px-4 pb-3 border-b shrink-0" style="border-color: var(--border);">
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2 min-w-0">
+          <h3 id="dict-word-heading" class="text-xl font-bold tracking-tight truncate">Dictionary</h3>
+          <span id="dict-cache-badge" class="hidden text-[10px] font-semibold px-2 py-0.5 rounded-full shrink-0" style="background-color: var(--accent-soft); color: var(--accent);">Offline cache</span>
+        </div>
+        <button id="dict-close-btn" type="button" aria-label="Close dictionary" class="w-8 h-8 rounded-full flex items-center justify-center surface-muted shrink-0">
+          ✕
+        </button>
+      </div>
+
+      <form id="dict-search-form" class="flex gap-2">
+        <input id="dict-manual-input" type="search" placeholder="Look up any English word..." class="flex-1 px-3 py-2 rounded-xl text-sm surface-muted outline-none focus:ring-2" style="--tw-ring-color: var(--accent);" />
+        <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-semibold btn-accent shrink-0">Go</button>
+      </form>
+    </div>
+
+    <!-- Scrollable Body -->
+    <div id="dict-body" class="flex-1 overflow-y-auto px-4 py-3.5 space-y-3.5">
+      <!-- Phonetic + Audio + Save -->
+      <div id="dict-meta-row" class="flex items-center justify-between gap-2 flex-wrap">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="dict-phonetic" class="text-sm font-mono" style="color: var(--text-muted);"></span>
+          <span id="dict-pos" class="hidden text-xs px-2 py-0.5 rounded-md font-medium surface-muted"></span>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button id="dict-speak-btn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-medium surface-muted flex items-center gap-1 active:scale-95 transition">
+            <span>🔊</span>
+            <span>Listen</span>
+          </button>
+          <button id="dict-save-btn" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold surface-muted flex items-center gap-1 active:scale-95 transition">
+            <span id="dict-save-icon">☆</span>
+            <span id="dict-save-label">Save</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Loading State -->
+      <div id="dict-loading" class="hidden py-6 text-center text-sm" style="color: var(--text-muted);">
+        <div class="w-6 h-6 mx-auto mb-2 rounded-full border-2 border-t-transparent animate-spin" style="border-color: var(--accent); border-top-color: transparent;"></div>
+        Looking up English &amp; Hindi meaning...
+      </div>
+
+      <!-- Hindi Meaning Card -->
+      <div id="dict-hindi-card" class="rounded-2xl p-3.5 border" style="background-color: var(--accent-soft); border-color: var(--accent);">
+        <p class="text-[11px] font-semibold uppercase tracking-wider mb-1 font-hindi" style="color: var(--accent);">हिंदी अर्थ</p>
+        <p id="dict-hindi-text" class="text-lg font-semibold font-hindi leading-snug"></p>
+      </div>
+
+      <!-- English Definition Card -->
+      <div id="dict-english-card" class="rounded-2xl p-3.5 surface-muted space-y-2">
+        <p class="text-[11px] font-semibold uppercase tracking-wider" style="color: var(--text-muted);">English Definition</p>
+        <p id="dict-english-def" class="text-sm leading-relaxed"></p>
+        <p id="dict-english-example" class="hidden text-xs italic border-l-2 pl-2.5 py-0.5" style="color: var(--text-muted); border-color: var(--accent);"></p>
+      </div>
+
+      <!-- Status / Error + Retry -->
+      <div id="dict-error-row" class="hidden flex items-center justify-between gap-3 rounded-xl p-3 surface-muted text-xs">
+        <span id="dict-error-msg" style="color: var(--text-muted);"></span>
+        <button id="dict-retry-btn" type="button" class="px-3 py-1.5 rounded-lg font-semibold btn-accent shrink-0">Retry</button>
+      </div>
+
+      <div class="flex justify-end pt-1">
+        <button id="dict-refresh-btn" type="button" class="text-xs font-medium underline" style="color: var(--text-muted);">
+          Retry live lookup
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Aa TYPOGRAPHY BOTTOM SHEET ==================== -->
+  <div id="aa-sheet" class="bottom-sheet pb-safe" role="dialog" aria-label="Typography settings">
+    <div class="flex justify-center pt-2.5 pb-1 shrink-0">
+      <div class="w-10 h-1 rounded-full" style="background-color: var(--border-strong);"></div>
+    </div>
+    <div class="px-4 pb-2.5 border-b flex items-center justify-between shrink-0" style="border-color: var(--border);">
+      <h3 class="text-base font-semibold">Reading Display</h3>
+      <button id="aa-close-btn" type="button" aria-label="Close typography settings" class="w-8 h-8 rounded-full flex items-center justify-center surface-muted">✕</button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto px-4 py-4 space-y-5">
+      <!-- Font Size -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">Font Size</span>
+          <span id="aa-size-val" class="text-xs font-mono font-semibold">18px</span>
+        </div>
+        <div class="flex items-center gap-3">
+          <button id="aa-size-dec" type="button" class="w-10 h-9 rounded-lg surface-muted font-semibold text-sm active:scale-95 transition">A−</button>
+          <input id="aa-size-slider" type="range" min="14" max="28" step="1" value="18" class="freader-slider flex-1" />
+          <button id="aa-size-inc" type="button" class="w-10 h-9 rounded-lg surface-muted font-semibold text-sm active:scale-95 transition">A+</button>
+        </div>
+      </div>
+
+      <!-- Line Spacing -->
+      <div>
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-xs font-semibold uppercase tracking-wider" style="color: var(--text-muted);">Line Spacing</span>
+          <span id="aa-lh-val" class="text-xs font-mono font-semibold">1.70</span>
+        </div>
+        <input id="aa-lh-slider" type="range" min="1.35" max="2.1" step="0.05" value="1.7" class="freader-slider w-full" />
+      </div>
+
+      <!-- Typeface -->
+      <div>
+        <span class="text-xs font-semibold uppercase tracking-wider block mb-2" style="color: var(--text-muted);">Typeface</span>
+        <div class="grid grid-cols-3 gap-2">
+          <button type="button" data-font="serif" class="aa-font-btn py-2 px-2 rounded-xl text-xs font-medium surface-muted border" style="font-family: 'Lora', serif;">Book Serif</button>
+          <button type="button" data-font="sans" class="aa-font-btn py-2 px-2 rounded-xl text-xs font-medium surface-muted border" style="font-family: 'Inter', sans-serif;">Sans</button>
+          <button type="button" data-font="mono" class="aa-font-btn py-2 px-2 rounded-xl text-xs font-medium surface-muted border" style="font-family: 'JetBrains Mono', monospace;">Mono</button>
+        </div>
+      </div>
+
+      <!-- Alignment & Width -->
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <span class="text-xs font-semibold uppercase tracking-wider block mb-2" style="color: var(--text-muted);">Alignment</span>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" data-align="left" class="aa-align-btn py-2 rounded-xl text-xs font-medium surface-muted border">Left</button>
+            <button type="button" data-align="justify" class="aa-align-btn py-2 rounded-xl text-xs font-medium surface-muted border">Justify</button>
+          </div>
+        </div>
+        <div>
+          <span class="text-xs font-semibold uppercase tracking-wider block mb-2" style="color: var(--text-muted);">Width</span>
+          <div class="grid grid-cols-3 gap-1">
+            <button type="button" data-width="narrow" class="aa-width-btn py-2 rounded-xl text-[11px] font-medium surface-muted border">Narrow</button>
+            <button type="button" data-width="med" class="aa-width-btn py-2 rounded-xl text-[11px] font-medium surface-muted border">Med</button>
+            <button type="button" data-width="wide" class="aa-width-btn py-2 rounded-xl text-[11px] font-medium surface-muted border">Wide</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Toggles -->
+      <div class="space-y-3 pt-1 border-t" style="border-color: var(--border);">
+        <button id="toggle-copy-mode" type="button" class="w-full flex items-center justify-between gap-3 py-1 text-left">
+          <div>
+            <p class="text-sm font-medium">Copy mode</p>
+            <p class="text-xs" style="color: var(--text-muted);">Allow normal text selection instead of hold-to-define</p>
+          </div>
+          <div id="track-copy-mode" class="toggle-track"><div class="toggle-thumb"></div></div>
+        </button>
+
+        <button id="toggle-wake-lock" type="button" class="w-full flex items-center justify-between gap-3 py-1 text-left">
+          <div>
+            <p class="text-sm font-medium">Keep screen awake</p>
+            <p class="text-xs" style="color: var(--text-muted);">Prevent display from dimming while reading</p>
+          </div>
+          <div id="track-wake-lock" class="toggle-track"><div class="toggle-thumb"></div></div>
+        </button>
+
+        <button id="toggle-hide-hf" type="button" class="w-full flex items-center justify-between gap-3 py-1 text-left">
+          <div>
+            <p class="text-sm font-medium">Hide running headers &amp; footers</p>
+            <p class="text-xs" style="color: var(--text-muted);">Strip repeated page titles and numbers</p>
+          </div>
+          <div id="track-hide-hf" class="toggle-track on"><div class="toggle-thumb"></div></div>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONTENTS & BOOKMARKS DRAWER ==================== -->
+  <aside id="toc-drawer" class="side-drawer pt-safe-header pb-safe" role="dialog" aria-label="Contents and Bookmarks">
+    <div class="px-4 h-14 border-b flex items-center justify-between shrink-0" style="border-color: var(--border);">
+      <h3 class="text-base font-semibold">Navigation</h3>
+      <button id="toc-close-btn" type="button" aria-label="Close drawer" class="w-8 h-8 rounded-full flex items-center justify-center surface-muted">✕</button>
+    </div>
+
+    <div class="px-4 flex gap-5 border-b text-sm font-medium shrink-0" style="border-color: var(--border);">
+      <button id="drawer-tab-toc" type="button" class="py-2.5 border-b-2 transition" style="border-color: var(--accent);">Contents</button>
+      <button id="drawer-tab-bookmarks" type="button" class="py-2.5 border-b-2 border-transparent transition" style="color: var(--text-muted);">Bookmarks (<span id="drawer-bm-count">0</span>)</button>
+    </div>
+
+    <div id="drawer-toc-panel" class="flex-1 overflow-y-auto p-3 space-y-1"></div>
+    <div id="drawer-bookmarks-panel" class="hidden flex-1 overflow-y-auto p-3 space-y-2"></div>
+  </aside>
+
+  <!-- ==================== IN-BOOK SEARCH DRAWER ==================== -->
+  <aside id="search-drawer" class="side-drawer pt-safe-header pb-safe" role="dialog" aria-label="Search in book">
+    <div class="px-4 h-14 border-b flex items-center justify-between shrink-0" style="border-color: var(--border);">
+      <h3 class="text-base font-semibold">Search in Book</h3>
+      <button id="search-close-btn" type="button" aria-label="Close search" class="w-8 h-8 rounded-full flex items-center justify-center surface-muted">✕</button>
+    </div>
+
+    <div class="p-3 border-b shrink-0" style="border-color: var(--border);">
+      <form id="book-search-form" class="flex gap-2">
+        <input id="book-search-input" type="search" placeholder="Find word or phrase..." class="flex-1 px-3 py-2 rounded-xl text-sm surface-muted outline-none focus:ring-2" style="--tw-ring-color: var(--accent);" />
+        <button type="submit" class="px-3.5 py-2 rounded-xl text-xs font-semibold btn-accent">Find</button>
+      </form>
+      <p id="book-search-count" class="text-[11px] mt-2" style="color: var(--text-muted);">Type a word to search across all pages.</p>
+    </div>
+
+    <div id="book-search-results" class="flex-1 overflow-y-auto p-3 space-y-2"></div>
+  </aside>
+
+  <!-- ==================== JUMP TO PAGE MODAL ==================== -->
+  <div id="jump-modal" class="center-modal" role="dialog" aria-label="Jump to page">
+    <div class="center-modal-card p-5 max-w-xs">
+      <h3 class="text-base font-semibold mb-1">Jump to Page</h3>
+      <p id="jump-modal-hint" class="text-xs mb-3" style="color: var(--text-muted);">Enter a page number</p>
+      <form id="jump-page-form" class="space-y-3">
+        <input id="jump-page-input" type="number" min="1" step="1" class="w-full px-3 py-2.5 rounded-xl text-sm font-mono surface-muted outline-none focus:ring-2" style="--tw-ring-color: var(--accent);" />
+        <div class="flex justify-end gap-2">
+          <button id="jump-cancel-btn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-medium surface-muted">Cancel</button>
+          <button type="submit" class="px-4 py-2 rounded-xl text-xs font-semibold btn-accent">Go</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== ORIGINAL PDF PAGE MODAL ==================== -->
+  <div id="original-modal" class="center-modal" role="dialog" aria-label="Original PDF Page">
+    <div class="center-modal-card max-w-3xl">
+      <div class="px-4 py-3 border-b flex items-center justify-between gap-2 shrink-0" style="border-color: var(--border);">
+        <h3 id="original-modal-title" class="text-sm font-semibold">Original Page</h3>
+        <button id="original-close-btn" type="button" class="w-8 h-8 rounded-full flex items-center justify-center surface-muted">✕</button>
+      </div>
+      <div id="original-canvas-wrap" class="flex-1 overflow-auto p-3 flex flex-col items-center justify-center min-h-[260px]" style="background-color: var(--bg-surface);">
+        <div id="original-loading" class="text-xs" style="color: var(--text-muted);">Rendering original page...</div>
+        <canvas id="original-page-canvas" class="max-w-full h-auto rounded shadow hidden"></canvas>
+        <p id="original-fallback-msg" class="hidden text-xs text-center max-w-sm leading-relaxed" style="color: var(--text-muted);"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PDF PARSE PROGRESS MODAL ==================== -->
+  <div id="parse-modal" class="center-modal" role="dialog" aria-label="Processing PDF">
+    <div class="center-modal-card p-5 max-w-sm">
+      <h3 class="text-base font-semibold mb-1">Preparing Book</h3>
+      <p id="parse-filename" class="text-xs truncate mb-3" style="color: var(--text-muted);"></p>
+      <div class="h-2 rounded-full overflow-hidden mb-2" style="background-color: var(--border);">
+        <div id="parse-progress-bar" class="h-full rounded-full transition-all duration-150" style="background-color: var(--accent); width: 0%;"></div>
+      </div>
+      <div class="flex items-center justify-between text-xs mb-4" style="color: var(--text-muted);">
+        <span id="parse-status-text">Opening PDF...</span>
+        <span id="parse-pct-text" class="font-mono">0%</span>
+      </div>
+      <div class="flex justify-end">
+        <button id="parse-cancel-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold surface-muted">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONFIRM DELETE MODAL ==================== -->
+  <div id="confirm-modal" class="center-modal" role="dialog" aria-label="Confirm action">
+    <div class="center-modal-card p-5 max-w-xs">
+      <h3 id="confirm-title" class="text-base font-semibold mb-1.5">Delete Book?</h3>
+      <p id="confirm-msg" class="text-xs leading-relaxed mb-4" style="color: var(--text-muted);"></p>
+      <div class="flex justify-end gap-2">
+        <button id="confirm-cancel-btn" type="button" class="px-3.5 py-2 rounded-xl text-xs font-medium surface-muted">Cancel</button>
+        <button id="confirm-ok-btn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-red-600 text-white hover:bg-red-700">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST ==================== -->
+  <div id="toast-container"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // Configure PDF.js worker
+      if (window.pdfjsLib && window.pdfjsLib.GlobalWorkerOptions) {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+          'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+
+      // Register Service Worker safely
+      window.addEventListener('load', () => {
+        if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        }
+      });
+
+      // ==================== CONSTANTS ====================
+      const DB_NAME = 'freader_db';
+      const DB_VERSION = 1;
+      const MAX_RAW_PDF_BYTES = 28 * 1024 * 1024; // 28 MB
+      const BATCH_SIZE = 3;
+      const WORDS_PER_MIN = 220;
+
+      const THEMES = [
+        { id: 'paper', label: 'Paper', icon: '📜', color: '#f4ecd8' },
+        { id: 'light', label: 'Light', icon: '☀️', color: '#ffffff' },
+        { id: 'dark',  label: 'Dark',  icon: '🌙', color: '#121212' }
+      ];
+
+      const FONT_MAP = {
+        serif: "'Lora', Georgia, 'Noto Sans Devanagari', serif",
+        sans:  "'Inter', 'Noto Sans Devanagari', -apple-system, sans-serif",
+        mono:  "'JetBrains Mono', monospace"
+      };
+
+      const WIDTH_MAP = {
+        narrow: '540px',
+        med:    '680px',
+        wide:   '820px'
+      };
+
+      // ==================== SAFE LOCALSTORAGE ====================
+      function lsGet(key, fallback) {
+        try {
+          const val = window.localStorage.getItem(key);
+          return val === null ? fallback : JSON.parse(val);
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function lsSet(key, value) {
+        try {
+          window.localStorage.setItem(key, JSON.stringify(value));
+        } catch (e) {}
+      }
+
+      // ==================== STATE ====================
+      const state = {
+        theme: lsGet('freader_theme', 'paper'),
+        prefs: Object.assign({
+          fontSize: 18,
+          lineHeight: 1.7,
+          font: 'serif',
+          align: 'left',
+          width: 'med',
+          copyMode: false,
+          wakeLock: false,
+          hideHF: true
+        }, lsGet('freader_prefs', {})),
+        books: [],
+        vocab: [],
+        activeTab: 'library',
+        currentBook: null,
+        batchStartPage: 1,
+        currentPage: 1,
+        parseCancelled: false,
+        wakeLockSentinel: null,
+        deferredInstallPrompt: null,
+        dictCurrentWord: '',
+        dictCurrentEntry: null,
+        dictAudioEl: null,
+        lastScrollY: 0,
+        chromeHidden: false,
+        scrollSaveTimer: null,
+        confirmCallback: null,
+        activeOverlay: null
+      };
+
+      // ==================== INDEXEDDB LAYER (+ MEMORY FALLBACK) ====================
+      let dbInstance = null;
+      const memFallback = {
+        books: new Map(),
+        pdf_buffers: new Map(),
+        dict_cache: new Map(),
+        vocabulary: new Map()
+      };
+
+      function openDB() {
+        if (dbInstance) return Promise.resolve(dbInstance);
+        return new Promise((resolve) => {
+          if (!('indexedDB' in window)) {
+            resolve(null);
+            return;
+          }
+          try {
+            const req = indexedDB.open(DB_NAME, DB_VERSION);
+            req.onupgradeneeded = (e) => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains('books')) {
+                db.createObjectStore('books', { keyPath: 'id' });
+              }
+              if (!db.objectStoreNames.contains('pdf_buffers')) {
+                db.createObjectStore('pdf_buffers', { keyPath: 'id' });
+              }
+              if (!db.objectStoreNames.contains('dict_cache')) {
+                db.createObjectStore('dict_cache', { keyPath: 'word' });
+              }
+              if (!db.objectStoreNames.contains('vocabulary')) {
+                db.createObjectStore('vocabulary', { keyPath: 'word' });
+              }
+            };
+            req.onsuccess = (e) => {
+              dbInstance = e.target.result;
+              resolve(dbInstance);
+            };
+            req.onerror = () => resolve(null);
+          } catch (err) {
+            resolve(null);
+          }
+        });
+      }
+
+      async function dbPut(storeName, value) {
+        const key = value.id || value.word;
+        memFallback[storeName].set(key, value);
+        const db = await openDB();
+        if (!db) return;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(storeName, 'readwrite');
+            tx.objectStore(storeName).put(value);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          } catch (err) {
+            resolve();
+          }
+        });
+      }
+
+      async function dbGet(storeName, key) {
+        const db = await openDB();
+        if (!db) return memFallback[storeName].get(key) || null;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(storeName, 'readonly');
+            const req = tx.objectStore(storeName).get(key);
+            req.onsuccess = () => resolve(req.result || memFallback[storeName].get(key) || null);
+            req.onerror = () => resolve(memFallback[storeName].get(key) || null);
+          } catch (err) {
+            resolve(memFallback[storeName].get(key) || null);
+          }
+        });
+      }
+
+      async function dbGetAll(storeName) {
+        const db = await openDB();
+        if (!db) return Array.from(memFallback[storeName].values());
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(storeName, 'readonly');
+            const req = tx.objectStore(storeName).getAll();
+            req.onsuccess = () => {
+              const rows = req.result || [];
+              rows.forEach((r) => memFallback[storeName].set(r.id || r.word, r));
+              resolve(rows);
+            };
+            req.onerror = () => resolve(Array.from(memFallback[storeName].values()));
+          } catch (err) {
+            resolve(Array.from(memFallback[storeName].values()));
+          }
+        });
+      }
+
+      async function dbDelete(storeName, key) {
+        memFallback[storeName].delete(key);
+        const db = await openDB();
+        if (!db) return;
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction(storeName, 'readwrite');
+            tx.objectStore(storeName).delete(key);
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => resolve();
+          } catch (err) {
+            resolve();
+          }
+        });
+      }
+
+      // ==================== HELPERS ====================
+      function $(id) {
+        return document.getElementById(id);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(msg, duration = 2400) {
+        const c = $('toast-container');
+        if (!c) return;
+        const el = document.createElement('div');
+        el.className = 'toast-pill';
+        el.textContent = msg;
+        c.innerHTML = '';
+        c.appendChild(el);
+        setTimeout(() => {
+          if (el.parentNode === c) el.remove();
+        }, duration);
+      }
+
+      function formatRelativeTime(ts) {
+        if (!ts) return 'Not opened yet';
+        const diff = Date.now() - ts;
+        const min = Math.floor(diff / 60000);
+        if (min < 1) return 'Just now';
+        if (min < 60) return `${min}m ago`;
+        const hr = Math.floor(min / 60);
+        if (hr < 24) return `${hr}h ago`;
+        const days = Math.floor(hr / 24);
+        if (days === 1) return 'Yesterday';
+        if (days < 30) return `${days}d ago`;
+        return new Date(ts).toLocaleDateString();
+      }
+
+      function estimateReadingTime(book, fromPage) {
+        if (!book || !book.pages) return '~1 min left';
+        let words = 0;
+        for (let i = Math.max(0, fromPage - 1); i < book.pages.length; i++) {
+          words += book.pages[i].wordCount || 0;
+        }
+        const mins = Math.max(1, Math.ceil(words / WORDS_PER_MIN));
+        if (mins < 60) return `~${mins} min left`;
+        const hrs = Math.floor(mins / 60);
+        const rem = mins % 60;
+        return rem > 0 ? `~${hrs}h ${rem}m left` : `~${hrs}h left`;
+      }
+
+      function countWords(text) {
+        const m = String(text || '').trim().match(/\S+/g);
+        return m ? m.length : 0;
+      }
+
+      // ==================== SAMPLE 4-PAGE BOOK ====================
+      function buildSampleBook() {
+        const pages = [
+          {
+            pageNum: 1,
+            blocks: [
+              { type: 'hf', text: 'The Quiet Craft of Reading' },
+              { type: 'h1', text: 'Chapter 1: The Quiet Craft of Reading' },
+              { type: 'p', text: 'Long before screens glowed inside our palms, reading was a tactile shelter from hurry. When you open a well-set book, your eyes settle into a calm rhythm: steady margins, generous line spacing, and a uniform typeface that steps politely out of the way of thought.' },
+              { type: 'p', text: 'Dense multi-column PDFs rarely offer that hospitality on a phone. Pinching and panning across tiny pages interrupts concentration and turns a luminous chapter into an obstacle course. By reflowing text into clean paragraphs, freader restores the quiet pleasure of reading one page at a time.' },
+              { type: 'p', text: 'Try holding your finger on any unfamiliar word here—such as serendipity, ephemeral, or luminous—to reveal its Hindi meaning and English definition in an instant bottom sheet without losing your place.' },
+              { type: 'hf', text: '1' }
+            ]
+          },
+          {
+            pageNum: 2,
+            blocks: [
+              { type: 'hf', text: 'The Quiet Craft of Reading' },
+              { type: 'h2', text: 'Designing for Sustained Attention' },
+              { type: 'p', text: 'A thoughtful reading environment respects both daylight and late-night rest. Whether you prefer crisp white light, warm matte paper, or restful dark ink, gentle contrast helps your eyes stay relaxed over long sessions.' },
+              { type: 'p', text: 'Good typographic habits make a remarkable difference on smaller displays:' },
+              { type: 'li', text: 'Choose a comfortable font size between 17px and 21px so your neck and eyes remain unstrained.' },
+              { type: 'li', text: 'Give each line generous breathing room—usually 1.6 to 1.8 times the height of the letters.' },
+              { type: 'li', text: 'Hide repeated running headers and page numbers when you want uninterrupted article flow.' },
+              { type: 'p', text: 'Over time, this resilience of habit transforms spare minutes on a commute or a quiet evening into dozens of finished books every year.' },
+              { type: 'hf', text: '2' }
+            ]
+          },
+          {
+            pageNum: 3,
+            blocks: [
+              { type: 'hf', text: 'The Quiet Craft of Reading' },
+              { type: 'h1', text: 'Chapter 2: Building a Personal Lexicon' },
+              { type: 'p', text: 'Every perspicacious reader eventually discovers that unfamiliar words are not roadblocks; they are doorways. Pausing for three seconds to learn a nuanced term deepens comprehension of the entire paragraph.' },
+              { type: 'p', text: 'When you look up an eloquent phrase in freader, the lookup is quietly cached on your device for offline use later. Tap the star icon to save it alongside the book title and exact page number where you first encountered it.' },
+              { type: 'p', text: 'Later, open the Saved Words tab on your home screen to review your growing vocabulary, filter by English or Hindi meaning, and export a clean CSV spreadsheet that preserves Devanagari script accurately in Excel or Google Sheets.' },
+              { type: 'hf', text: '3' }
+            ]
+          },
+          {
+            pageNum: 4,
+            blocks: [
+              { type: 'hf', text: 'The Quiet Craft of Reading' },
+              { type: 'h2', text: 'Exact Memory, Offline Freedom' },
+              { type: 'p', text: 'Nothing breaks reading momentum faster than reopening a 300-page book and having to hunt for the sentence where you paused yesterday. freader records your exact page and scroll offset continuously as you read, then restores you to that very spot the moment you return.' },
+              { type: 'p', text: 'All processing runs privately inside your browser—your PDFs never leave your phone. Drop in any textbook, novel, or research paper to begin, or tap the bookmark icon in the reader header to save memorable passages along the way.' },
+              { type: 'p', text: 'Enjoy the stillness of unhurried reading, wherever the day takes you.' },
+              { type: 'hf', text: '4' }
+            ]
+          }
+        ];
+
+        let totalWords = 0;
+        pages.forEach((p) => {
+          p.wordCount = p.blocks
+            .filter((b) => b.type !== 'hf')
+            .reduce((sum, b) => sum + countWords(b.text), 0);
+          totalWords += p.wordCount;
+        });
+
+        return {
+          id: 'sample__quiet-craft-of-reading__4',
+          title: 'The Quiet Craft of Reading',
+          filename: 'Quiet-Craft-Sample.pdf',
+          size: 0,
+          totalPages: 4,
+          pages,
+          outline: [
+            { title: 'Chapter 1: The Quiet Craft of Reading', page: 1, level: 0 },
+            { title: 'Designing for Sustained Attention', page: 2, level: 1 },
+            { title: 'Chapter 2: Building a Personal Lexicon', page: 3, level: 0 },
+            { title: 'Exact Memory, Offline Freedom', page: 4, level: 1 }
+          ],
+          bookmarks: [],
+          currentPage: 1,
+          scrollOffset: 0,
+          totalWords,
+          addedAt: Date.now(),
+          lastReadAt: null,
+          isSample: true
+        };
+      }
+
+      // ==================== THEME MANAGEMENT ====================
+      function applyTheme(themeId) {
+        const theme = THEMES.find((t) => t.id === themeId) || THEMES[0];
+        state.theme = theme.id;
+        document.documentElement.setAttribute('data-theme', theme.id);
+        const meta = $('meta-theme-color');
+        if (meta) meta.setAttribute('content', theme.color);
+        const libIcon = $('lib-theme-icon');
+        const libLabel = $('lib-theme-label');
+        const readerIcon = $('reader-theme-icon');
+        if (libIcon) libIcon.textContent = theme.icon;
+        if (libLabel) libLabel.textContent = theme.label;
+        if (readerIcon) readerIcon.textContent = theme.icon;
+        lsSet('freader_theme', theme.id);
+      }
+
+      function cycleTheme() {
+        const idx = THEMES.findIndex((t) => t.id === state.theme);
+        const next = THEMES[(idx + 1) % THEMES.length];
+        applyTheme(next.id);
+        showToast(`Theme: ${next.label}`);
+      }
+
+      // ==================== TYPOGRAPHY & PREFS ====================
+      function applyPrefs() {
+        const p = state.prefs;
+        const content = $('reader-content');
+        if (content) {
+          content.style.setProperty('--reader-size', `${p.fontSize}px`);
+          content.style.setProperty('--reader-lh', String(p.lineHeight));
+          content.style.setProperty('--reader-font', FONT_MAP[p.font] || FONT_MAP.serif);
+          content.style.setProperty('--reader-align', p.align);
+          content.style.setProperty('--reader-width', WIDTH_MAP[p.width] || WIDTH_MAP.med);
+          content.classList.toggle('copy-mode', Boolean(p.copyMode));
+          content.classList.toggle('read-select-lock', !p.copyMode);
+        }
+
+        document.body.classList.toggle('hide-hf', Boolean(p.hideHF));
+
+        if ($('aa-size-slider')) $('aa-size-slider').value = p.fontSize;
+        if ($('aa-size-val')) $('aa-size-val').textContent = `${p.fontSize}px`;
+        if ($('aa-lh-slider')) $('aa-lh-slider').value = p.lineHeight;
+        if ($('aa-lh-val')) $('aa-lh-val').textContent = Number(p.lineHeight).toFixed(2);
+
+        document.querySelectorAll('.aa-font-btn').forEach((btn) => {
+          const active = btn.dataset.font === p.font;
+          btn.style.borderColor = active ? 'var(--accent)' : 'var(--border)';
+          btn.style.backgroundColor = active ? 'var(--accent-soft)' : 'var(--bg-surface)';
+          btn.style.color = active ? 'var(--accent)' : 'var(--text)';
+        });
+
+        document.querySelectorAll('.aa-align-btn').forEach((btn) => {
+          const active = btn.dataset.align === p.align;
+          btn.style.borderColor = active ? 'var(--accent)' : 'var(--border)';
+          btn.style.backgroundColor = active ? 'var(--accent-soft)' : 'var(--bg-surface)';
+          btn.style.color = active ? 'var(--accent)' : 'var(--text)';
+        });
+
+        document.querySelectorAll('.aa-width-btn').forEach((btn) => {
+          const active = btn.dataset.width === p.width;
+          btn.style.borderColor = active ? 'var(--accent)' : 'var(--border)';
+          btn.style.backgroundColor = active ? 'var(--accent-soft)' : 'var(--bg-surface)';
+          btn.style.color = active ? 'var(--accent)' : 'var(--text)';
+        });
+
+        if ($('track-copy-mode')) $('track-copy-mode').classList.toggle('on', Boolean(p.copyMode));
+        if ($('track-wake-lock')) $('track-wake-lock').classList.toggle('on', Boolean(p.wakeLock));
+        if ($('track-hide-hf')) $('track-hide-hf').classList.toggle('on', Boolean(p.hideHF));
+
+        lsSet('freader_prefs', p);
+      }
+
+      async function syncWakeLock() {
+        const want = Boolean(state.prefs.wakeLock) && !($('reader-view').classList.contains('hidden'));
+        if (want) {
+          if ('wakeLock' in navigator && navigator.wakeLock.request) {
+            try {
+              if (!state.wakeLockSentinel) {
+                state.wakeLockSentinel = await navigator.wakeLock.request('screen');
+                state.wakeLockSentinel.addEventListener('release', () => {
+                  state.wakeLockSentinel = null;
+                });
+              }
+            } catch (err) {
+              // Silent fallback in unsupported or restricted environments
+            }
+          }
+        } else if (state.wakeLockSentinel) {
+          try {
+            await state.wakeLockSentinel.release();
+          } catch (err) {}
+          state.wakeLockSentinel = null;
+        }
+      }
+
+      // ==================== OVERLAY MANAGEMENT ====================
+      function closeAllOverlays() {
+        $('overlay-backdrop').classList.remove('open');
+        ['dict-sheet', 'aa-sheet', 'toc-drawer', 'search-drawer', 'jump-modal', 'original-modal', 'confirm-modal'].forEach((id) => {
+          const el = $(id);
+          if (el) el.classList.remove('open');
+        });
+        state.activeOverlay = null;
+      }
+
+      function openOverlay(id) {
+        closeAllOverlays();
+        const el = $(id);
+        if (!el) return;
+        if (id !== 'confirm-modal') {
+          $('overlay-backdrop').classList.add('open');
+        } else {
+          $('overlay-backdrop').classList.add('open');
+        }
+        el.classList.add('open');
+        state.activeOverlay = id;
+      }
+
+      // ==================== LIBRARY RENDERING ====================
+      async function loadData() {
+        let books = await dbGetAll('books');
+        const hasSeeded = lsGet('freader_seeded', false);
+        if (books.length === 0 && !hasSeeded) {
+          const sample = buildSampleBook();
+          await dbPut('books', sample);
+          lsSet('freader_seeded', true);
+          books = [sample];
+        }
+        state.books = books.sort((a, b) => (b.lastReadAt || b.addedAt || 0) - (a.lastReadAt || a.addedAt || 0));
+        state.vocab = (await dbGetAll('vocabulary')).sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+        renderLibrary();
+        renderVocab();
+      }
+
+      function renderLibrary() {
+        const list = $('books-list');
+        const countLabel = $('book-count-label');
+        const banner = $('continue-banner');
+
+        if (countLabel) {
+          countLabel.textContent = `${state.books.length} ${state.books.length === 1 ? 'book' : 'books'}`;
+        }
+
+        // Continue reading banner for most recently read book
+        const recent = state.books.find((b) => b.lastReadAt) || state.books[0];
+        if (recent && banner) {
+          const pct = Math.min(100, Math.round(((recent.currentPage || 1) / Math.max(1, recent.totalPages)) * 100));
+          $('continue-title').textContent = recent.title;
+          $('continue-meta').textContent = `Page ${recent.currentPage || 1} of ${recent.totalPages} • ${pct}% • ${estimateReadingTime(recent, recent.currentPage || 1)}`;
+          $('continue-progress-bar').style.width = `${pct}%`;
+          $('continue-resume-btn').onclick = () => openBook(recent.id);
+          banner.classList.remove('hidden');
+        } else if (banner) {
+          banner.classList.add('hidden');
+        }
+
+        if (!list) return;
+        if (state.books.length === 0) {
+          list.innerHTML = `<div class="col-span-full text-center py-10 text-sm surface-muted rounded-2xl" style="color: var(--text-muted);">No books yet. Import a PDF above to start reading.</div>`;
+          return;
+        }
+
+        list.innerHTML = state.books.map((book) => {
+          const cur = book.currentPage || 1;
+          const total = Math.max(1, book.totalPages || 1);
+          const pct = Math.min(100, Math.round((cur / total) * 100));
+          return `
+            <div class="rounded-2xl p-4 surface-card flex flex-col justify-between gap-3 hover:shadow-sm transition cursor-pointer" data-open-book="${escapeHtml(book.id)}">
+              <div class="flex items-start justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5 mb-1">
+                    ${book.isSample ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md uppercase" style="background-color: var(--accent-soft); color: var(--accent);">Sample</span>` : ''}
+                    <span class="text-[11px]" style="color: var(--text-muted);">${total} pages</span>
+                  </div>
+                  <h3 class="text-sm font-semibold leading-snug line-clamp-2">${escapeHtml(book.title)}</h3>
+                </div>
+                <button type="button" data-delete-book="${escapeHtml(book.id)}" aria-label="Delete book" title="Delete book" class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0 hover:opacity-80" style="color: var(--text-muted);">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 7h12M9 7V5a1 1 0 011-1h4a1 1 0 011 1v2m-7 0v12a2 2 0 002 2h4a2 2 0 002-2V7" />
+                  </svg>
+                </button>
+              </div>
+              <div>
+                <div class="h-1.5 rounded-full overflow-hidden mb-1.5" style="background-color: var(--border);">
+                  <div class="h-full rounded-full" style="background-color: var(--accent); width: ${pct}%;"></div>
+                </div>
+                <div class="flex items-center justify-between text-[11px]" style="color: var(--text-muted);">
+                  <span>Page ${cur}/${total} (${pct}%)</span>
+                  <span>${escapeHtml(formatRelativeTime(book.lastReadAt))}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        list.querySelectorAll('[data-open-book]').forEach((card) => {
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('[data-delete-book]')) return;
+            openBook(card.dataset.openBook);
+          });
+        });
+
+        list.querySelectorAll('[data-delete-book]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const id = btn.dataset.deleteBook;
+            const book = state.books.find((b) => b.id === id);
+            if (!book) return;
+            askConfirm(
+              'Delete Book?',
+              `Remove "${book.title}" and its saved reading progress from this device?`,
+              async () => {
+                await dbDelete('books', id);
+                await dbDelete('pdf_buffers', id);
+                state.books = state.books.filter((b) => b.id !== id);
+                renderLibrary();
+                showToast('Book deleted');
+              }
+            );
+          });
+        });
+      }
+
+      function askConfirm(title, message, onConfirm) {
+        $('confirm-title').textContent = title;
+        $('confirm-msg').textContent = message;
+        state.confirmCallback = onConfirm;
+        openOverlay('confirm-modal');
+      }
+
+      // ==================== VOCABULARY TAB & CSV EXPORT ====================
+      function renderVocab() {
+        const badge = $('vocab-count-badge');
+        if (badge) badge.textContent = String(state.vocab.length);
+
+        const list = $('vocab-list');
+        if (!list) return;
+        const q = ($('vocab-filter-input')?.value || '').trim().toLowerCase();
+
+        const filtered = q
+          ? state.vocab.filter((v) =>
+              (v.word || '').toLowerCase().includes(q) ||
+              (v.hindi || '').toLowerCase().includes(q) ||
+              (v.englishDef || '').toLowerCase().includes(q) ||
+              (v.bookTitle || '').toLowerCase().includes(q)
+            )
+          : state.vocab;
+
+        if (filtered.length === 0) {
+          list.innerHTML = `<div class="text-center py-10 text-sm surface-muted rounded-2xl" style="color: var(--text-muted);">${state.vocab.length === 0 ? 'No saved words yet. Long-press any word while reading and tap Save.' : 'No saved words match your filter.'}</div>`;
+          return;
+        }
+
+        list.innerHTML = filtered.map((v) => `
+          <div class="rounded-2xl p-3.5 surface-card space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-baseline gap-2 flex-wrap min-w-0">
+                <h4 class="text-base font-bold">${escapeHtml(v.displayWord || v.word)}</h4>
+                ${v.partOfSpeech ? `<span class="text-[10px] px-1.5 py-0.5 rounded surface-muted font-medium">${escapeHtml(v.partOfSpeech)}</span>` : ''}
+                ${v.phonetic ? `<span class="text-xs font-mono" style="color: var(--text-muted);">${escapeHtml(v.phonetic)}</span>` : ''}
+              </div>
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" data-speak-word="${escapeHtml(v.displayWord || v.word)}" aria-label="Pronounce word" class="w-8 h-8 rounded-lg surface-muted flex items-center justify-center text-xs">🔊</button>
+                <button type="button" data-remove-vocab="${escapeHtml(v.word)}" aria-label="Remove word" class="w-8 h-8 rounded-lg surface-muted flex items-center justify-center text-xs" style="color: var(--text-muted);">✕</button>
+              </div>
+            </div>
+            ${v.hindi ? `<p class="text-sm font-semibold font-hindi" style="color: var(--accent);">${escapeHtml(v.hindi)}</p>` : ''}
+            ${v.englishDef ? `<p class="text-xs leading-relaxed" style="color: var(--text);">${escapeHtml(v.englishDef)}</p>` : ''}
+            <p class="text-[11px] pt-0.5" style="color: var(--text-muted);">${escapeHtml(v.bookTitle || 'Manual lookup')}${v.page ? ` • Page ${v.page}` : ''}</p>
+          </div>
+        `).join('');
+
+        list.querySelectorAll('[data-speak-word]').forEach((btn) => {
+          btn.addEventListener('click', () => speakWord(btn.dataset.speakWord, ''));
+        });
+
+        list.querySelectorAll('[data-remove-vocab]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const w = btn.dataset.removeVocab;
+            await dbDelete('vocabulary', w);
+            state.vocab = state.vocab.filter((v) => v.word !== w);
+            renderVocab();
+            updateDictSaveButton();
+            showToast(`Removed "${w}"`);
+          });
+        });
+      }
+
+      function exportVocabCSV() {
+        if (state.vocab.length === 0) {
+          showToast('No saved words to export');
+          return;
+        }
+        const csvCell = (val) => `"${String(val || '').replace(/"/g, '""')}"`;
+        const header = ['Word', 'Hindi Meaning', 'Part of Speech', 'Phonetic', 'English Definition', 'Example', 'Book', 'Page', 'Saved At'];
+        const rows = state.vocab.map((v) => [
+          csvCell(v.displayWord || v.word),
+          csvCell(v.hindi),
+          csvCell(v.partOfSpeech),
+          csvCell(v.phonetic),
+          csvCell(v.englishDef),
+          csvCell(v.example),
+          csvCell(v.bookTitle),
+          csvCell(v.page || ''),
+          csvCell(v.savedAt ? new Date(v.savedAt).toISOString() : '')
+        ].join(','));
+        // UTF-8 BOM \uFEFF ensures Hindi Devanagari renders cleanly in Excel/Sheets
+        const csv = '\uFEFF' + [header.join(','), ...rows].join('\r\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `freader-vocabulary-${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast('Exported CSV with Hindi UTF-8');
+      }
+
+      // ==================== PDF REFLOW ENGINE ====================
+      function normalizeHF(text) {
+        return String(text || '').trim().replace(/\d+/g, '#').replace(/\s+/g, ' ').toLowerCase();
+      }
+
+      function isStandalonePageNumber(text) {
+        const t = String(text || '').trim();
+        if (!t || t.length > 20) return false;
+        return /^([—–\-•\s]*\d+\s*([/|]\s*\d+)?[—–\-•\s]*|page\s+\d+(\s+of\s+\d+)?|[ivxlcdm]+)$/i.test(t);
+      }
+
+      function isBulletLine(text) {
+        return /^(?:[•·▪◦●*\-–—]\s+|\d{1,3}[.)]\s+)/.test(String(text || '').trim());
+      }
+
+      function stripBulletPrefix(text) {
+        return String(text || '').trim().replace(/^(?:[•·▪◦●*\-–—]\s+|\d{1,3}[.)]\s+)/, '');
+      }
+
+      async function extractOutline(pdf) {
+        const result = [];
+        try {
+          const outline = await pdf.getOutline();
+          if (!outline || !outline.length) return result;
+
+          async function walk(items, level) {
+            if (level > 3 || result.length > 250) return;
+            for (const item of items) {
+              let page = null;
+              try {
+                let dest = item.dest;
+                if (typeof dest === 'string') {
+                  dest = await pdf.getDestination(dest);
+                }
+                if (Array.isArray(dest) && dest[0]) {
+                  const idx = await pdf.getPageIndex(dest[0]);
+                  page = idx + 1;
+                }
+              } catch (err) {}
+              if (item.title && page) {
+                result.push({ title: item.title.trim(), page, level });
+              }
+              if (item.items && item.items.length) {
+                await walk(item.items, level + 1);
+              }
+            }
+          }
+          await walk(outline, 0);
+        } catch (err) {}
+        return result;
+      }
+
+      async function importPdfFile(file) {
+        if (!file) return;
+        if (!window.pdfjsLib) {
+          showToast('PDF engine still loading, please retry');
+          return;
+        }
+        if (!/\.pdf$/i.test(file.name) && file.type !== 'application/pdf') {
+          showToast('Please select a valid PDF file');
+          return;
+        }
+
+        state.parseCancelled = false;
+        $('parse-filename').textContent = file.name;
+        $('parse-progress-bar').style.width = '0%';
+        $('parse-status-text').textContent = 'Reading file...';
+        $('parse-pct-text').textContent = '0%';
+        openOverlay('parse-modal');
+
+        try {
+          const arrayBuffer = await file.arrayBuffer();
+          const bufferCopy = arrayBuffer.slice(0);
+          const loadingTask = window.pdfjsLib.getDocument({ data: new Uint8Array(arrayBuffer) });
+          let pdf;
+          try {
+            pdf = await loadingTask.promise;
+          } catch (err) {
+            closeAllOverlays();
+            if (err && (err.name === 'PasswordException' || /password/i.test(err.message || ''))) {
+              showToast('This PDF is password-protected and cannot be opened', 4000);
+            } else {
+              showToast('Could not read PDF file. It may be corrupted.', 3500);
+            }
+            return;
+          }
+
+          const totalPages = pdf.numPages;
+          const fingerprint = `${file.name}__${file.size}__${totalPages}`;
+
+          // Check if book already exists
+          const existing = await dbGet('books', fingerprint);
+          if (existing) {
+            closeAllOverlays();
+            showToast('Book already in library — resuming where you left off');
+            openBook(fingerprint);
+            return;
+          }
+
+          const rawPagesLines = [];
+          const fontSizeCounts = new Map();
+          let totalCharsExtracted = 0;
+
+          for (let pageNum = 1; pageNum <= totalPages; pageNum++) {
+            if (state.parseCancelled) {
+              try { await pdf.destroy(); } catch (e) {}
+              closeAllOverlays();
+              showToast('Import cancelled');
+              return;
+            }
+
+            const pct = Math.round((pageNum / totalPages) * 88);
+            $('parse-progress-bar').style.width = `${pct}%`;
+            $('parse-status-text').textContent = `Parsing page ${pageNum} of ${totalPages}`;
+            $('parse-pct-text').textContent = `${pct}%`;
+
+            const page = await pdf.getPage(pageNum);
+            const textContent = await page.getTextContent({ normalizeWhitespace: false });
+            const items = (textContent.items || []).filter((it) => it && typeof it.str === 'string' && it.str.length > 0);
+
+            // Group text items by Y coordinate
+            const lines = [];
+            for (const it of items) {
+              const x = it.transform ? it.transform[4] : 0;
+              const y = it.transform ? it.transform[5] : 0;
+              const h = Math.abs(it.transform ? it.transform[3] : (it.height || 12)) || 12;
+              const tol = Math.max(2.5, h * 0.42);
+              let line = lines.find((l) => Math.abs(l.y - y) <= tol);
+              if (!line) {
+                line = { y, h, items: [] };
+                lines.push(line);
+              }
+              line.items.push({ x, w: it.width || 0, h, str: it.str });
+              if (h > line.h) line.h = h;
+            }
+
+            // Sort lines top-to-bottom (higher Y first in PDF coordinates)
+            lines.sort((a, b) => b.y - a.y);
+
+            const cleanLines = lines.map((line) => {
+              line.items.sort((a, b) => a.x - b.x);
+              let text = '';
+              let prevEnd = null;
+              let weightedSize = 0;
+              let weightSum = 0;
+
+              for (const part of line.items) {
+                const s = part.str;
+                if (prevEnd !== null) {
+                  const gap = part.x - prevEnd;
+                  if (gap > part.h * 0.18 && !text.endsWith(' ') && !s.startsWith(' ')) {
+                    text += ' ';
+                  }
+                }
+                text += s;
+                prevEnd = part.x + part.w;
+                const len = s.trim().length;
+                if (len > 0) {
+                  weightedSize += part.h * len;
+                  weightSum += len;
+                  const roundedH = Math.round(part.h * 2) / 2;
+                  fontSizeCounts.set(roundedH, (fontSizeCounts.get(roundedH) || 0) + len);
+                }
+              }
+
+              const cleaned = text.replace(/\s+/g, ' ').trim();
+              totalCharsExtracted += cleaned.length;
+              return {
+                y: line.y,
+                size: weightSum > 0 ? weightedSize / weightSum : line.h,
+                text: cleaned
+              };
+            }).filter((l) => l.text.length > 0);
+
+            rawPagesLines.push({ pageNum, lines: cleanLines });
+
+            if (pageNum % 6 === 0) {
+              await new Promise((r) => setTimeout(r, 0));
+            }
+          }
+
+          // Warn cleanly on scanned / image-only PDFs
+          const avgCharsPerPage = totalCharsExtracted / Math.max(1, totalPages);
+          if (avgCharsPerPage < 20) {
+            closeAllOverlays();
+            try { await pdf.destroy(); } catch (e) {}
+            showToast('This looks like a scanned/image PDF with little selectable text.', 5000);
+            return;
+          }
+
+          $('parse-status-text').textContent = 'Reflowing paragraphs & TOC...';
+          $('parse-progress-bar').style.width = '94%';
+          $('parse-pct-text').textContent = '94%';
+
+          // Median body font size weighted by character count
+          let totalWeight = 0;
+          fontSizeCounts.forEach((w) => { totalWeight += w; });
+          const sortedSizes = Array.from(fontSizeCounts.entries()).sort((a, b) => a[0] - b[0]);
+          let medianSize = 12;
+          let acc = 0;
+          for (const [sz, w] of sortedSizes) {
+            acc += w;
+            if (acc >= totalWeight / 2) {
+              medianSize = sz;
+              break;
+            }
+          }
+
+          // Detect repeated running headers / footers
+          const topFreq = new Map();
+          const botFreq = new Map();
+          for (const p of rawPagesLines) {
+            if (p.lines.length > 0) {
+              const tk = normalizeHF(p.lines[0].text);
+              if (tk.length <= 90) topFreq.set(tk, (topFreq.get(tk) || 0) + 1);
+              const bk = normalizeHF(p.lines[p.lines.length - 1].text);
+              if (bk.length <= 90) botFreq.set(bk, (botFreq.get(bk) || 0) + 1);
+            }
+          }
+          const hfThreshold = totalPages >= 4 ? Math.max(3, Math.ceil(totalPages * 0.35)) : 999;
+
+          // Build reflowed page blocks
+          const pages = [];
+          let totalWords = 0;
+
+          for (const p of rawPagesLines) {
+            const blocks = [];
+            const lines = p.lines;
+            let curPara = '';
+            let prevLine = null;
+
+            const flushPara = () => {
+              const t = curPara.trim();
+              if (t) {
+                blocks.push({ type: 'p', text: t });
+                curPara = '';
+              }
+            };
+
+            lines.forEach((line, idx) => {
+              const text = line.text;
+              const isEdgeTop = idx === 0 && (topFreq.get(normalizeHF(text)) || 0) >= hfThreshold;
+              const isEdgeBot = idx === lines.length - 1 && (botFreq.get(normalizeHF(text)) || 0) >= hfThreshold;
+
+              if (isEdgeTop || isEdgeBot || isStandalonePageNumber(text)) {
+                flushPara();
+                blocks.push({ type: 'hf', text });
+                prevLine = null;
+                return;
+              }
+
+              // Heading detection by median font ratio
+              const ratio = line.size / Math.max(1, medianSize);
+              if (ratio >= 1.38 && text.length <= 130) {
+                flushPara();
+                blocks.push({ type: 'h1', text });
+                prevLine = null;
+                return;
+              }
+              if (ratio >= 1.16 && text.length <= 110) {
+                flushPara();
+                blocks.push({ type: 'h2', text });
+                prevLine = null;
+                return;
+              }
+
+              // Bullet list detection
+              if (isBulletLine(text)) {
+                flushPara();
+                blocks.push({ type: 'li', text: stripBulletPrefix(text) });
+                prevLine = line;
+                return;
+              }
+
+              // Check paragraph break using vertical gap
+              if (prevLine) {
+                const gap = Math.abs(prevLine.y - line.y);
+                const endPunct = /[.!?"'”’]$/.test(prevLine.text);
+                if (gap > Math.max(prevLine.size, line.size) * 1.55 || (endPunct && prevLine.text.length < 52 && gap > prevLine.size * 1.15)) {
+                  flushPara();
+                }
+              }
+
+              // Rejoin hyphenated line breaks
+              if (curPara) {
+                if (/[a-zA-Z]-$/.test(curPara) && /^[a-z]/.test(text)) {
+                  curPara = curPara.slice(0, -1) + text;
+                } else {
+                  curPara += ' ' + text;
+                }
+              } else {
+                curPara = text;
+              }
+              prevLine = line;
+            });
+
+            flushPara();
+
+            const wordCount = blocks
+              .filter((b) => b.type !== 'hf')
+              .reduce((sum, b) => sum + countWords(b.text), 0);
+            totalWords += wordCount;
+
+            pages.push({
+              pageNum: p.pageNum,
+              blocks,
+              wordCount
+            });
+          }
+
+          const outline = await extractOutline(pdf);
+          try { await pdf.destroy(); } catch (e) {}
+
+          const cleanTitle = file.name.replace(/\.pdf$/i, '').replace(/[_-]+/g, ' ').trim() || 'Untitled Book';
+          const book = {
+            id: fingerprint,
+            title: cleanTitle,
+            filename: file.name,
+            size: file.size,
+            totalPages,
+            pages,
+            outline,
+            bookmarks: [],
+            currentPage: 1,
+            scrollOffset: 0,
+            totalWords,
+            addedAt: Date.now(),
+            lastReadAt: Date.now(),
+            isSample: false
+          };
+
+          await dbPut('books', book);
+
+          // Cache raw PDF buffer for "Original Page" modal if <= 28 MB
+          if (file.size <= MAX_RAW_PDF_BYTES) {
+            await dbPut('pdf_buffers', { id: fingerprint, buffer: bufferCopy, size: file.size });
+          } else {
+            showToast('Large PDF (>28 MB): Original page preview disabled to save storage', 3800);
+          }
+
+          state.books.unshift(book);
+          $('parse-progress-bar').style.width = '100%';
+          $('parse-pct-text').textContent = '100%';
+          closeAllOverlays();
+          renderLibrary();
+          openBook(book.id);
+        } catch (err) {
+          closeAllOverlays();
+          showToast('Error importing PDF. Please try another file.');
+        }
+      }
+
+      // ==================== READER VIEW & EXACT SCROLL MEMORY ====================
+      function getBatchStart(pageNum) {
+        const p = Math.max(1, Math.min(pageNum, state.currentBook ? state.currentBook.totalPages : 1));
+        return Math.floor((p - 1) / BATCH_SIZE) * BATCH_SIZE + 1;
+      }
+
+      async function openBook(bookId) {
+        let book = state.books.find((b) => b.id === bookId) || await dbGet('books', bookId);
+        if (!book) {
+          showToast('Book not found');
+          return;
+        }
+        state.currentBook = book;
+        state.currentPage = Math.max(1, Math.min(book.currentPage || 1, book.totalPages));
+        state.batchStartPage = getBatchStart(state.currentPage);
+
+        $('library-view').classList.add('hidden');
+        $('reader-view').classList.remove('hidden');
+        $('reader-book-title').textContent = book.title;
+        $('page-scrubber').max = String(book.totalPages);
+        $('page-scrubber').value = String(state.currentPage);
+
+        renderBatch(state.batchStartPage, { restoreScroll: true, savedPage: state.currentPage, savedOffset: book.scrollOffset || 0 });
+        setChromeHidden(false);
+        updateBookmarkIcon();
+        syncWakeLock();
+
+        book.lastReadAt = Date.now();
+        await dbPut('books', book);
+      }
+
+      function closeReader() {
+        saveReadingProgressImmediate();
+        state.currentBook = null;
+        $('reader-view').classList.add('hidden');
+        $('library-view').classList.remove('hidden');
+        syncWakeLock();
+        state.books.sort((a, b) => (b.lastReadAt || b.addedAt || 0) - (a.lastReadAt || a.addedAt || 0));
+        renderLibrary();
+        window.scrollTo(0, 0);
+      }
+
+      function renderBatch(startPage, opts = {}) {
+        const book = state.currentBook;
+        if (!book) return;
+        const clampedStart = Math.max(1, Math.min(startPage, book.totalPages));
+        const endPage = Math.min(book.totalPages, clampedStart + BATCH_SIZE - 1);
+        state.batchStartPage = clampedStart;
+
+        const container = $('reader-content');
+        let html = '';
+
+        for (let pNum = clampedStart; pNum <= endPage; pNum++) {
+          const page = book.pages[pNum - 1];
+          if (!page) continue;
+
+          html += `<section class="reader-page-section" data-page-num="${pNum}">`;
+          html += `
+            <div class="page-divider">
+              <span>Page ${pNum}</span>
+              <button type="button" data-original-page="${pNum}" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold normal-case tracking-normal surface-muted hover:opacity-85">
+                Original Page
+              </button>
+            </div>
+          `;
+
+          let inList = false;
+          for (const block of page.blocks || []) {
+            if (block.type === 'li') {
+              if (!inList) {
+                html += '<ul>';
+                inList = true;
+              }
+              html += `<li>${escapeHtml(block.text)}</li>`;
+            } else {
+              if (inList) {
+                html += '</ul>';
+                inList = false;
+              }
+              if (block.type === 'h1') {
+                html += `<h1>${escapeHtml(block.text)}</h1>`;
+              } else if (block.type === 'h2') {
+                html += `<h2>${escapeHtml(block.text)}</h2>`;
+              } else if (block.type === 'hf') {
+                html += `<div class="hf-line">${escapeHtml(block.text)}</div>`;
+              } else {
+                html += `<p>${escapeHtml(block.text)}</p>`;
+              }
+            }
+          }
+          if (inList) html += '</ul>';
+          html += `</section>`;
+        }
+
+        container.innerHTML = html;
+
+        // Wire Original Page buttons
+        container.querySelectorAll('[data-original-page]').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            showOriginalPageModal(Number(btn.dataset.originalPage));
+          });
+        });
+
+        // Update prev/next batch buttons
+        $('batch-prev-btn').disabled = clampedStart <= 1;
+        $('batch-prev-btn').style.opacity = clampedStart <= 1 ? '0.4' : '1';
+        $('batch-next-btn').disabled = endPage >= book.totalPages;
+        $('batch-next-btn').style.opacity = endPage >= book.totalPages ? '0.4' : '1';
+        $('footer-prev-btn').disabled = clampedStart <= 1;
+        $('footer-prev-btn').style.opacity = clampedStart <= 1 ? '0.4' : '1';
+        $('footer-next-btn').disabled = endPage >= book.totalPages;
+        $('footer-next-btn').style.opacity = endPage >= book.totalPages ? '0.4' : '1';
+
+        const targetPage = opts.savedPage || clampedStart;
+        state.currentPage = Math.max(clampedStart, Math.min(targetPage, endPage));
+        updateReaderProgressUI();
+        updateBookmarkIcon();
+
+        // Scroll restoration
+        requestAnimationFrame(() => {
+          if (opts.restoreScroll && opts.savedOffset > 0) {
+            const sec = container.querySelector(`[data-page-num="${state.currentPage}"]`);
+            if (sec) {
+              const targetY = Math.max(0, sec.offsetTop - 72 + opts.savedOffset);
+              window.scrollTo({ top: targetY, behavior: 'auto' });
+              return;
+            }
+          }
+          if (opts.scrollToPage) {
+            const sec = container.querySelector(`[data-page-num="${opts.scrollToPage}"]`);
+            if (sec) {
+              window.scrollTo({ top: Math.max(0, sec.offsetTop - 72), behavior: 'auto' });
+              return;
+            }
+          }
+          window.scrollTo({ top: 0, behavior: 'auto' });
+        });
+      }
+
+      function jumpToPage(pageNum) {
+        const book = state.currentBook;
+        if (!book) return;
+        const p = Math.max(1, Math.min(Math.round(pageNum), book.totalPages));
+        const start = getBatchStart(p);
+        state.currentPage = p;
+        if (start !== state.batchStartPage) {
+          renderBatch(start, { scrollToPage: p });
+        } else {
+          const sec = $('reader-content').querySelector(`[data-page-num="${p}"]`);
+          if (sec) {
+            window.scrollTo({ top: Math.max(0, sec.offsetTop - 72), behavior: 'smooth' });
+          }
+          updateReaderProgressUI();
+          updateBookmarkIcon();
+        }
+        saveReadingProgressImmediate();
+      }
+
+      function updateReaderProgressUI() {
+        const book = state.currentBook;
+        if (!book) return;
+        const p = state.currentPage;
+        const total = Math.max(1, book.totalPages);
+        const pct = Math.min(100, (p / total) * 100);
+        $('reader-top-progress').style.width = `${pct.toFixed(1)}%`;
+        $('page-scrubber').value = String(p);
+        $('jump-page-trigger').textContent = `Page ${p} of ${total}`;
+        $('reader-time-left').textContent = estimateReadingTime(book, p);
+      }
+
+      function detectVisiblePageAndOffset() {
+        const sections = document.querySelectorAll('#reader-content .reader-page-section');
+        if (!sections.length) return { page: state.currentPage, offset: 0 };
+        const anchorY = window.scrollY + 110;
+        let current = sections[0];
+        for (const sec of sections) {
+          if (sec.offsetTop <= anchorY) {
+            current = sec;
+          } else {
+            break;
+          }
+        }
+        const page = Number(current.dataset.pageNum) || state.currentPage;
+        const offset = Math.max(0, Math.round(window.scrollY - (current.offsetTop - 72)));
+        return { page, offset };
+      }
+
+      function saveReadingProgressImmediate() {
+        const book = state.currentBook;
+        if (!book || $('reader-view').classList.contains('hidden')) return;
+        const { page, offset } = detectVisiblePageAndOffset();
+        state.currentPage = page;
+        book.currentPage = page;
+        book.scrollOffset = offset;
+        book.lastReadAt = Date.now();
+        updateReaderProgressUI();
+        updateBookmarkIcon();
+        dbPut('books', book);
+      }
+
+      function scheduleScrollSave() {
+        if (state.scrollSaveTimer) clearTimeout(state.scrollSaveTimer);
+        state.scrollSaveTimer = setTimeout(() => {
+          saveReadingProgressImmediate();
+        }, 250);
+      }
+
+      function setChromeHidden(hidden) {
+        state.chromeHidden = hidden;
+        $('reader-header').classList.toggle('chrome-hidden-top', hidden);
+        $('reader-footer').classList.toggle('chrome-hidden-bottom', hidden);
+      }
+
+      // ==================== BOOKMARKS & TOC ====================
+      function updateBookmarkIcon() {
+        const book = state.currentBook;
+        const icon = $('reader-bookmark-icon');
+        if (!book || !icon) return;
+        const exists = (book.bookmarks || []).some((b) => b.page === state.currentPage);
+        icon.setAttribute('fill', exists ? 'currentColor' : 'none');
+        icon.style.color = exists ? 'var(--accent)' : 'currentColor';
+      }
+
+      async function toggleBookmarkCurrentPage() {
+        const book = state.currentBook;
+        if (!book) return;
+        if (!book.bookmarks) book.bookmarks = [];
+        const existingIdx = book.bookmarks.findIndex((b) => b.page === state.currentPage);
+        if (existingIdx >= 0) {
+          book.bookmarks.splice(existingIdx, 1);
+          showToast(`Removed bookmark on Page ${state.currentPage}`);
+        } else {
+          const pData = book.pages[state.currentPage - 1];
+          const snippetBlock = (pData?.blocks || []).find((b) => b.type !== 'hf');
+          const snippet = (snippetBlock?.text || `Page ${state.currentPage}`).slice(0, 120);
+          book.bookmarks.push({
+            id: `bm_${Date.now()}`,
+            page: state.currentPage,
+            snippet,
+            createdAt: Date.now()
+          });
+          book.bookmarks.sort((a, b) => a.page - b.page);
+          showToast(`Bookmarked Page ${state.currentPage}`);
+        }
+        await dbPut('books', book);
+        updateBookmarkIcon();
+        renderDrawerBookmarks();
+      }
+
+      function renderDrawerTOC() {
+        const book = state.currentBook;
+        const panel = $('drawer-toc-panel');
+        if (!book || !panel) return;
+        const outline = book.outline || [];
+        if (outline.length === 0) {
+          panel.innerHTML = `<div class="p-4 text-xs text-center" style="color: var(--text-muted);">No embedded Table of Contents found in this PDF. Use the scrubber or Jump-to-Page to navigate.</div>`;
+          return;
+        }
+        panel.innerHTML = outline.map((item) => `
+          <button type="button" data-toc-page="${item.page}" class="w-full text-left px-3 py-2 rounded-xl flex items-center justify-between gap-2 hover:opacity-85 transition surface-muted" style="margin-left: ${Math.min(item.level || 0, 2) * 12}px; width: calc(100% - ${Math.min(item.level || 0, 2) * 12}px);">
+            <span class="text-xs font-medium truncate">${escapeHtml(item.title)}</span>
+            <span class="text-[11px] font-mono shrink-0" style="color: var(--text-muted);">p.${item.page}</span>
+          </button>
+        `).join('');
+
+        panel.querySelectorAll('[data-toc-page]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            closeAllOverlays();
+            jumpToPage(Number(btn.dataset.tocPage));
+          });
+        });
+      }
+
+      function renderDrawerBookmarks() {
+        const book = state.currentBook;
+        const bms = book?.bookmarks || [];
+        $('drawer-bm-count').textContent = String(bms.length);
+        const panel = $('drawer-bookmarks-panel');
+        if (!panel) return;
+        if (bms.length === 0) {
+          panel.innerHTML = `<div class="p-4 text-xs text-center" style="color: var(--text-muted);">No bookmarks yet. Tap the bookmark icon in the header to save a page.</div>`;
+          return;
+        }
+        panel.innerHTML = bms.map((bm) => `
+          <div class="rounded-xl p-3 surface-muted space-y-1.5">
+            <div class="flex items-center justify-between">
+              <button type="button" data-bm-page="${bm.page}" class="text-xs font-semibold hover:underline" style="color: var(--accent);">Page ${bm.page}</button>
+              <button type="button" data-del-bm="${escapeHtml(bm.id)}" class="text-xs px-1.5" style="color: var(--text-muted);">✕</button>
+            </div>
+            <p data-bm-page="${bm.page}" class="text-xs leading-relaxed cursor-pointer line-clamp-2">${escapeHtml(bm.snippet)}</p>
+          </div>
+        `).join('');
+
+        panel.querySelectorAll('[data-bm-page]').forEach((el) => {
+          el.addEventListener('click', () => {
+            closeAllOverlays();
+            jumpToPage(Number(el.dataset.bmPage));
+          });
+        });
+
+        panel.querySelectorAll('[data-del-bm]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.dataset.delBm;
+            book.bookmarks = book.bookmarks.filter((b) => b.id !== id);
+            await dbPut('books', book);
+            updateBookmarkIcon();
+            renderDrawerBookmarks();
+          });
+        });
+      }
+
+      // ==================== IN-BOOK SEARCH ====================
+      function runBookSearch(query) {
+        const book = state.currentBook;
+        const q = String(query || '').trim();
+        const resEl = $('book-search-results');
+        const countEl = $('book-search-count');
+        if (!book || !q) {
+          countEl.textContent = 'Type a word to search across all pages.';
+          resEl.innerHTML = '';
+          return;
+        }
+        const ql = q.toLowerCase();
+        const matches = [];
+        for (const page of book.pages) {
+          for (const block of page.blocks || []) {
+            if (block.type === 'hf') continue;
+            const idx = block.text.toLowerCase().indexOf(ql);
+            if (idx >= 0) {
+              const start = Math.max(0, idx - 38);
+              const end = Math.min(block.text.length, idx + q.length + 52);
+              let snippet = (start > 0 ? '…' : '') + block.text.slice(start, end) + (end < block.text.length ? '…' : '');
+              const escapedSnippet = escapeHtml(snippet);
+              const escapedQ = escapeHtml(q).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+              const highlighted = escapedSnippet.replace(new RegExp(`(${escapedQ})`, 'ig'), '<mark class="search-mark">$1</mark>');
+              matches.push({ page: page.pageNum, highlighted });
+              if (matches.length >= 80) break;
+            }
+          }
+          if (matches.length >= 80) break;
+        }
+
+        countEl.textContent = `${matches.length}${matches.length >= 80 ? '+' : ''} match${matches.length === 1 ? '' : 'es'} found`;
+        if (matches.length === 0) {
+          resEl.innerHTML = `<div class="p-4 text-xs text-center" style="color: var(--text-muted);">No results for "${escapeHtml(q)}".</div>`;
+          return;
+        }
+
+        resEl.innerHTML = matches.map((m) => `
+          <button type="button" data-search-page="${m.page}" class="w-full text-left rounded-xl p-3 surface-muted hover:opacity-85 transition space-y-1">
+            <p class="text-[11px] font-semibold" style="color: var(--accent);">Page ${m.page}</p>
+            <p class="text-xs leading-relaxed">${m.highlighted}</p>
+          </button>
+        `).join('');
+
+        resEl.querySelectorAll('[data-search-page]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            closeAllOverlays();
+            jumpToPage(Number(btn.dataset.searchPage));
+          });
+        });
+      }
+
+      // ==================== ORIGINAL PDF PAGE MODAL ====================
+      async function showOriginalPageModal(pageNum) {
+        const book = state.currentBook;
+        if (!book) return;
+        $('original-modal-title').textContent = `Original Page ${pageNum} — ${book.title}`;
+        const canvas = $('original-page-canvas');
+        const loading = $('original-loading');
+        const fallback = $('original-fallback-msg');
+
+        canvas.classList.add('hidden');
+        fallback.classList.add('hidden');
+        loading.classList.remove('hidden');
+        openOverlay('original-modal');
+
+        if (book.isSample) {
+          loading.classList.add('hidden');
+          fallback.textContent = 'This preloaded sample book is generated directly in the app for instant testing, so there is no raw PDF page to render. Import any PDF to preview original pages here.';
+          fallback.classList.remove('hidden');
+          return;
+        }
+
+        const entry = await dbGet('pdf_buffers', book.id);
+        if (!entry || !entry.buffer) {
+          loading.classList.add('hidden');
+          fallback.textContent = 'Raw PDF pages are cached offline only for files up to 28 MB. This file was larger than the cache limit, or its buffer is unavailable.';
+          fallback.classList.remove('hidden');
+          return;
+        }
+
+        try {
+          const copy = entry.buffer.slice(0);
+          const pdf = await window.pdfjsLib.getDocument({ data: new Uint8Array(copy) }).promise;
+          const page = await pdf.getPage(pageNum);
+          const baseViewport = page.getViewport({ scale: 1 });
+          const maxW = Math.min(window.innerWidth - 56, 760);
+          const dpr = Math.min(window.devicePixelRatio || 1, 2);
+          const scale = Math.max(0.8, (maxW / baseViewport.width) * dpr);
+          const viewport = page.getViewport({ scale });
+
+          canvas.width = viewport.width;
+          canvas.height = viewport.height;
+          canvas.style.width = `${Math.round(viewport.width / dpr)}px`;
+          canvas.style.height = `${Math.round(viewport.height / dpr)}px`;
+
+          const ctx = canvas.getContext('2d');
+          await page.render({ canvasContext: ctx, viewport }).promise;
+          loading.classList.add('hidden');
+          canvas.classList.remove('hidden');
+          try { await pdf.destroy(); } catch (e) {}
+        } catch (err) {
+          loading.classList.add('hidden');
+          fallback.textContent = 'Unable to render this original PDF page.';
+          fallback.classList.remove('hidden');
+        }
+      }
+
+      // ==================== HOLD-TO-DEFINE HIT TESTING ====================
+      function getWordAtPoint(x, y) {
+        let range = null;
+        if (document.caretRangeFromPoint) {
+          range = document.caretRangeFromPoint(x, y);
+        } else if (document.caretPositionFromPoint) {
+          const pos = document.caretPositionFromPoint(x, y);
+          if (pos && pos.offsetNode) {
+            range = document.createRange();
+            range.setStart(pos.offsetNode, pos.offset);
+            range.setEnd(pos.offsetNode, pos.offset);
+          }
+        }
+        if (!range) return null;
+        const node = range.startContainer;
+        if (!node || node.nodeType !== Node.TEXT_NODE) return null;
+        const text = node.textContent || '';
+        let start = range.startOffset;
+        let end = range.startOffset;
+        const wordChar = /[a-zA-Z\u00C0-\u024F'-]/;
+
+        // If cursor is on whitespace/punctuation, check one char to left
+        if (start >= text.length || !wordChar.test(text[start])) {
+          if (start > 0 && wordChar.test(text[start - 1])) {
+            start--;
+            end = start;
+          } else {
+            return null;
+          }
+        }
+
+        while (start > 0 && wordChar.test(text[start - 1])) start--;
+        while (end < text.length && wordChar.test(text[end])) end++;
+
+        let word = text.slice(start, end).replace(/^['-]+|['-]+$/g, '');
+        if (!word || word.length < 2) return null;
+
+        try {
+          const highlightRange = document.createRange();
+          highlightRange.setStart(node, start);
+          highlightRange.setEnd(node, end);
+          const rects = highlightRange.getClientRects();
+          if (rects && rects.length) {
+            flashWordRects(rects);
+          }
+        } catch (err) {}
+
+        return word;
+      }
+
+      function flashWordRects(rects) {
+        const overlays = [];
+        for (const r of rects) {
+          if (r.width === 0 || r.height === 0) continue;
+          const el = document.createElement('div');
+          el.className = 'word-flash';
+          el.style.left = `${r.left - 2}px`;
+          el.style.top = `${r.top - 1}px`;
+          el.style.width = `${r.width + 4}px`;
+          el.style.height = `${r.height + 2}px`;
+          document.body.appendChild(el);
+          overlays.push(el);
+        }
+        setTimeout(() => {
+          overlays.forEach((el) => { el.style.opacity = '0'; });
+          setTimeout(() => overlays.forEach((el) => el.remove()), 280);
+        }, 420);
+      }
+
+      function setupDictionaryGestures() {
+        const prose = $('reader-content');
+        let pressTimer = null;
+        let startX = 0;
+        let startY = 0;
+        let longPressed = false;
+
+        prose.addEventListener('touchstart', (e) => {
+          if (state.prefs.copyMode || e.touches.length !== 1) return;
+          const touch = e.touches[0];
+          startX = touch.clientX;
+          startY = touch.clientY;
+          longPressed = false;
+          if (pressTimer) clearTimeout(pressTimer);
+
+          pressTimer = setTimeout(() => {
+            const word = getWordAtPoint(startX, startY);
+            if (word) {
+              longPressed = true;
+              if (navigator.vibrate) {
+                try { navigator.vibrate(18); } catch (err) {}
+              }
+              lookupWord(word);
+            }
+          }, 400);
+        }, { passive: true });
+
+        prose.addEventListener('touchmove', (e) => {
+          if (!pressTimer || e.touches.length !== 1) return;
+          const t = e.touches[0];
+          if (Math.hypot(t.clientX - startX, t.clientY - startY) > 10) {
+            clearTimeout(pressTimer);
+            pressTimer = null;
+          }
+        }, { passive: true });
+
+        prose.addEventListener('touchend', () => {
+          if (pressTimer) {
+            clearTimeout(pressTimer);
+            pressTimer = null;
+          }
+        });
+
+        prose.addEventListener('touchcancel', () => {
+          if (pressTimer) {
+            clearTimeout(pressTimer);
+            pressTimer = null;
+          }
+        });
+
+        // Desktop double-click
+        prose.addEventListener('dblclick', (e) => {
+          if (state.prefs.copyMode) return;
+          if (e.target.closest('button')) return;
+          const word = getWordAtPoint(e.clientX, e.clientY);
+          if (word) {
+            lookupWord(word);
+          }
+        });
+
+        // Tap center of reading area to toggle auto-hiding chrome
+        $('reader-scroll-area').addEventListener('click', (e) => {
+          if (longPressed) {
+            longPressed = false;
+            return;
+          }
+          if (e.target.closest('button, a, input, [data-original-page]')) return;
+          if (state.prefs.copyMode && String(window.getSelection()).length > 0) return;
+          setChromeHidden(!state.chromeHidden);
+        });
+      }
+
+      // ==================== ENGLISH + HINDI DICTIONARY APIs ====================
+      function getStemCandidates(word) {
+        const w = word.toLowerCase();
+        const cands = [w];
+        if (w.endsWith('ies') && w.length > 4) cands.push(w.slice(0, -3) + 'y');
+        if (w.endsWith('ing') && w.length > 5) {
+          cands.push(w.slice(0, -3));
+          cands.push(w.slice(0, -3) + 'e');
+          if (w[w.length - 4] === w[w.length - 5]) cands.push(w.slice(0, -4));
+        }
+        if (w.endsWith('ed') && w.length > 4) {
+          cands.push(w.slice(0, -2));
+          cands.push(w.slice(0, -1));
+          if (w[w.length - 3] === w[w.length - 4]) cands.push(w.slice(0, -3));
+        }
+        if (w.endsWith('ly') && w.length > 4) cands.push(w.slice(0, -2));
+        if (w.endsWith('es') && w.length > 4) cands.push(w.slice(0, -2));
+        if (w.endsWith('s') && w.length > 3) cands.push(w.slice(0, -1));
+        return [...new Set(cands)];
+      }
+
+      async function fetchEnglishDefinition(word) {
+        const candidates = getStemCandidates(word);
+        for (const cand of candidates) {
+          try {
+            const resp = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(cand)}`);
+            if (!resp.ok) continue;
+            const data = await resp.json();
+            if (!Array.isArray(data) || !data[0]) continue;
+            const entry = data[0];
+            let phonetic = entry.phonetic || '';
+            let audioUrl = '';
+            if (Array.isArray(entry.phonetics)) {
+              for (const ph of entry.phonetics) {
+                if (!phonetic && ph.text) phonetic = ph.text;
+                if (!audioUrl && ph.audio) audioUrl = ph.audio;
+              }
+            }
+            const meaning = entry.meanings?.[0];
+            const defObj = meaning?.definitions?.[0];
+            return {
+              phonetic,
+              audioUrl,
+              partOfSpeech: meaning?.partOfSpeech || '',
+              englishDef: defObj?.definition || '',
+              example: defObj?.example || ''
+            };
+          } catch (err) {
+            break; // Network error, stop retrying stems
+          }
+        }
+        return null;
+      }
+
+      async function fetchHindiMeaning(word) {
+        // Primary: MyMemory API
+        try {
+          const resp = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=en|hi`);
+          if (resp.ok) {
+            const data = await resp.json();
+            const txt = data?.responseData?.translatedText;
+            if (txt && txt.trim() && txt.trim().toLowerCase() !== word.toLowerCase()) {
+              return txt.trim();
+            }
+          }
+        } catch (err) {}
+
+        // Fallback: Google Translate GTX endpoint
+        try {
+          const resp = await fetch(`https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=hi&dt=t&q=${encodeURIComponent(word)}`);
+          if (resp.ok) {
+            const data = await resp.json();
+            const parts = Array.isArray(data?.[0]) ? data[0].map((seg) => seg[0]).join('') : '';
+            if (parts && parts.trim()) {
+              return parts.trim();
+            }
+          }
+        } catch (err) {}
+
+        return '';
+      }
+
+      function speakWord(word, audioUrl) {
+        if (!word) return;
+        if (audioUrl) {
+          try {
+            if (state.dictAudioEl) state.dictAudioEl.pause();
+            state.dictAudioEl = new Audio(audioUrl);
+            state.dictAudioEl.play().catch(() => speechSynthesisFallback(word));
+            return;
+          } catch (err) {}
+        }
+        speechSynthesisFallback(word);
+      }
+
+      function speechSynthesisFallback(word) {
+        if ('speechSynthesis' in window) {
+          try {
+            window.speechSynthesis.cancel();
+            const utt = new SpeechSynthesisUtterance(word);
+            utt.lang = 'en-US';
+            utt.rate = 0.92;
+            window.speechSynthesis.speak(utt);
+          } catch (err) {
+            showToast('Audio unavailable on this device');
+          }
+        } else {
+          showToast('Speech synthesis not supported');
+        }
+      }
+
+      function updateDictSaveButton() {
+        const key = (state.dictCurrentWord || '').toLowerCase();
+        const saved = state.vocab.some((v) => v.word === key);
+        $('dict-save-icon').textContent = saved ? '★' : '☆';
+        $('dict-save-label').textContent = saved ? 'Saved' : 'Save';
+        const btn = $('dict-save-btn');
+        btn.style.backgroundColor = saved ? 'var(--accent-soft)' : 'var(--bg-surface)';
+        btn.style.color = saved ? 'var(--accent)' : 'var(--text)';
+      }
+
+      async function lookupWord(rawWord, bypassCache = false) {
+        const clean = String(rawWord || '').trim().replace(/^[^a-zA-Z]+|[^a-zA-Z]+$/g, '');
+        if (!clean) return;
+        const key = clean.toLowerCase();
+
+        state.dictCurrentWord = clean;
+        state.dictCurrentEntry = null;
+        $('dict-word-heading').textContent = clean;
+        $('dict-manual-input').value = clean;
+        $('dict-cache-badge').classList.add('hidden');
+        $('dict-error-row').classList.add('hidden');
+        $('dict-hindi-card').classList.add('hidden');
+        $('dict-english-card').classList.add('hidden');
+        $('dict-phonetic').textContent = '';
+        $('dict-pos').classList.add('hidden');
+        $('dict-loading').classList.remove('hidden');
+        updateDictSaveButton();
+        openOverlay('dict-sheet');
+
+        // 1. Check offline IndexedDB cache
+        if (!bypassCache) {
+          const cached = await dbGet('dict_cache', key);
+          if (cached) {
+            state.dictCurrentEntry = cached;
+            renderDictResult(cached, true);
+            return;
+          }
+        }
+
+        // 2. Fetch live Hindi + English in parallel
+        const [engRes, hindiRes] = await Promise.all([
+          fetchEnglishDefinition(clean),
+          fetchHindiMeaning(clean)
+        ]);
+
+        const hasAny = Boolean(hindiRes || (engRes && engRes.englishDef));
+        if (!hasAny) {
+          $('dict-loading').classList.add('hidden');
+          $('dict-error-msg').textContent = navigator.onLine
+            ? `Could not find a definition for "${clean}".`
+            : 'You appear to be offline and this word is not cached yet.';
+          $('dict-error-row').classList.remove('hidden');
+          return;
+        }
+
+        const entry = {
+          word: key,
+          displayWord: clean,
+          phonetic: engRes?.phonetic || '',
+          partOfSpeech: engRes?.partOfSpeech || '',
+          audioUrl: engRes?.audioUrl || '',
+          englishDef: engRes?.englishDef || '',
+          example: engRes?.example || '',
+          hindi: hindiRes || '',
+          cachedAt: Date.now()
+        };
+
+        state.dictCurrentEntry = entry;
+        await dbPut('dict_cache', entry);
+        renderDictResult(entry, false);
+      }
+
+      function renderDictResult(entry, fromCache) {
+        $('dict-loading').classList.add('hidden');
+        $('dict-cache-badge').classList.toggle('hidden', !fromCache);
+        $('dict-phonetic').textContent = entry.phonetic || '';
+
+        if (entry.partOfSpeech) {
+          $('dict-pos').textContent = entry.partOfSpeech;
+          $('dict-pos').classList.remove('hidden');
+        } else {
+          $('dict-pos').classList.add('hidden');
+        }
+
+        if (entry.hindi) {
+          $('dict-hindi-text').textContent = entry.hindi;
+          $('dict-hindi-card').classList.remove('hidden');
+        } else {
+          $('dict-hindi-card').classList.add('hidden');
+        }
+
+        if (entry.englishDef) {
+          $('dict-english-def').textContent = entry.englishDef;
+          if (entry.example) {
+            $('dict-english-example').textContent = `"${entry.example}"`;
+            $('dict-english-example').classList.remove('hidden');
+          } else {
+            $('dict-english-example').classList.add('hidden');
+          }
+          $('dict-english-card').classList.remove('hidden');
+        } else {
+          $('dict-english-card').classList.add('hidden');
+        }
+
+        updateDictSaveButton();
+      }
+
+      async function toggleSaveCurrentWord() {
+        const key = (state.dictCurrentWord || '').toLowerCase();
+        if (!key) return;
+        const existing = state.vocab.find((v) => v.word === key);
+        if (existing) {
+          await dbDelete('vocabulary', key);
+          state.vocab = state.vocab.filter((v) => v.word !== key);
+          showToast(`Removed "${state.dictCurrentWord}"`);
+        } else {
+          const entry = state.dictCurrentEntry || { displayWord: state.dictCurrentWord, hindi: '', englishDef: '' };
+          const vocabItem = {
+            word: key,
+            displayWord: entry.displayWord || state.dictCurrentWord,
+            phonetic: entry.phonetic || '',
+            partOfSpeech: entry.partOfSpeech || '',
+            englishDef: entry.englishDef || '',
+            example: entry.example || '',
+            hindi: entry.hindi || '',
+            bookTitle: state.currentBook?.title || 'Manual lookup',
+            bookId: state.currentBook?.id || '',
+            page: state.currentBook ? state.currentPage : null,
+            savedAt: Date.now()
+          };
+          await dbPut('vocabulary', vocabItem);
+          state.vocab.unshift(vocabItem);
+          showToast(`Saved "${vocabItem.displayWord}"`);
+        }
+        updateDictSaveButton();
+        renderVocab();
+      }
+
+      // ==================== EVENT WIRING ====================
+      function initEvents() {
+        // Theme buttons
+        $('lib-theme-btn').addEventListener('click', cycleTheme);
+        $('reader-theme-btn').addEventListener('click', cycleTheme);
+
+        // Install PWA prompt
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          state.deferredInstallPrompt = e;
+          $('install-pwa-btn').classList.remove('hidden');
+        });
+        $('install-pwa-btn').addEventListener('click', async () => {
+          if (!state.deferredInstallPrompt) return;
+          state.deferredInstallPrompt.prompt();
+          await state.deferredInstallPrompt.userChoice;
+          state.deferredInstallPrompt = null;
+          $('install-pwa-btn').classList.add('hidden');
+        });
+
+        // Library tabs
+        $('tab-library-btn').addEventListener('click', () => {
+          state.activeTab = 'library';
+          $('panel-library').classList.remove('hidden');
+          $('panel-vocab').classList.add('hidden');
+          $('tab-library-btn').style.borderColor = 'var(--accent)';
+          $('tab-library-btn').style.color = 'var(--text)';
+          $('tab-vocab-btn').style.borderColor = 'transparent';
+          $('tab-vocab-btn').style.color = 'var(--text-muted)';
+        });
+
+        $('tab-vocab-btn').addEventListener('click', () => {
+          state.activeTab = 'vocab';
+          $('panel-vocab').classList.remove('hidden');
+          $('panel-library').classList.add('hidden');
+          $('tab-vocab-btn').style.borderColor = 'var(--accent)';
+          $('tab-vocab-btn').style.color = 'var(--text)';
+          $('tab-library-btn').style.borderColor = 'transparent';
+          $('tab-library-btn').style.color = 'var(--text-muted)';
+          renderVocab();
+        });
+
+        // Vocab filter & CSV export
+        $('vocab-filter-input').addEventListener('input', renderVocab);
+        $('export-csv-btn').addEventListener('click', exportVocabCSV);
+
+        // Upload dropzone & picker
+        const dropzone = $('dropzone');
+        const fileInput = $('pdf-file-input');
+        $('pick-pdf-btn').addEventListener('click', (e) => {
+          e.stopPropagation();
+          fileInput.click();
+        });
+        dropzone.addEventListener('click', () => fileInput.click());
+        fileInput.addEventListener('change', (e) => {
+          if (e.target.files?.[0]) {
+            importPdfFile(e.target.files[0]);
+            e.target.value = '';
+          }
+        });
+        ['dragenter', 'dragover'].forEach((evt) => {
+          dropzone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            dropzone.classList.add('dropzone-active');
+          });
+        });
+        ['dragleave', 'drop'].forEach((evt) => {
+          dropzone.addEventListener(evt, (e) => {
+            e.preventDefault();
+            dropzone.classList.remove('dropzone-active');
+          });
+        });
+        dropzone.addEventListener('drop', (e) => {
+          const f = e.dataTransfer?.files?.[0];
+          if (f) importPdfFile(f);
+        });
+
+        // Parse cancel
+        $('parse-cancel-btn').addEventListener('click', () => {
+          state.parseCancelled = true;
+        });
+
+        // Reader header & footer
+        $('reader-back-btn').addEventListener('click', closeReader);
+        $('reader-bookmark-btn').addEventListener('click', toggleBookmarkCurrentPage);
+        $('reader-aa-btn').addEventListener('click', () => openOverlay('aa-sheet'));
+        $('reader-toc-btn').addEventListener('click', () => {
+          renderDrawerTOC();
+          renderDrawerBookmarks();
+          openOverlay('toc-drawer');
+        });
+        $('reader-search-btn').addEventListener('click', () => {
+          openOverlay('search-drawer');
+          setTimeout(() => $('book-search-input').focus(), 200);
+        });
+
+        // Batch nav buttons
+        const goPrevBatch = () => {
+          if (!state.currentBook || state.batchStartPage <= 1) return;
+          renderBatch(Math.max(1, state.batchStartPage - BATCH_SIZE));
+          saveReadingProgressImmediate();
+        };
+        const goNextBatch = () => {
+          if (!state.currentBook) return;
+          const next = state.batchStartPage + BATCH_SIZE;
+          if (next > state.currentBook.totalPages) return;
+          renderBatch(next);
+          saveReadingProgressImmediate();
+        };
+        $('batch-prev-btn').addEventListener('click', goPrevBatch);
+        $('batch-next-btn').addEventListener('click', goNextBatch);
+        $('footer-prev-btn').addEventListener('click', goPrevBatch);
+        $('footer-next-btn').addEventListener('click', goNextBatch);
+
+        // Page scrubber
+        $('page-scrubber').addEventListener('input', (e) => {
+          const val = Number(e.target.value);
+          if (state.currentBook) {
+            $('jump-page-trigger').textContent = `Page ${val} of ${state.currentBook.totalPages}`;
+          }
+        });
+        $('page-scrubber').addEventListener('change', (e) => {
+          jumpToPage(Number(e.target.value));
+        });
+
+        // Jump to page modal
+        $('jump-page-trigger').addEventListener('click', () => {
+          if (!state.currentBook) return;
+          $('jump-modal-hint').textContent = `Enter a page number (1–${state.currentBook.totalPages})`;
+          $('jump-page-input').max = String(state.currentBook.totalPages);
+          $('jump-page-input').value = String(state.currentPage);
+          openOverlay('jump-modal');
+          setTimeout(() => {
+            $('jump-page-input').focus();
+            $('jump-page-input').select();
+          }, 120);
+        });
+        $('jump-cancel-btn').addEventListener('click', closeAllOverlays);
+        $('jump-page-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const num = Number($('jump-page-input').value);
+          if (num >= 1) {
+            closeAllOverlays();
+            jumpToPage(num);
+          }
+        });
+
+        // Drawer tabs & close buttons
+        $('toc-close-btn').addEventListener('click', closeAllOverlays);
+        $('search-close-btn').addEventListener('click', closeAllOverlays);
+        $('aa-close-btn').addEventListener('click', closeAllOverlays);
+        $('dict-close-btn').addEventListener('click', closeAllOverlays);
+        $('original-close-btn').addEventListener('click', closeAllOverlays);
+        $('overlay-backdrop').addEventListener('click', closeAllOverlays);
+
+        $('drawer-tab-toc').addEventListener('click', () => {
+          $('drawer-toc-panel').classList.remove('hidden');
+          $('drawer-bookmarks-panel').classList.add('hidden');
+          $('drawer-tab-toc').style.borderColor = 'var(--accent)';
+          $('drawer-tab-toc').style.color = 'var(--text)';
+          $('drawer-tab-bookmarks').style.borderColor = 'transparent';
+          $('drawer-tab-bookmarks').style.color = 'var(--text-muted)';
+        });
+
+        $('drawer-tab-bookmarks').addEventListener('click', () => {
+          $('drawer-bookmarks-panel').classList.remove('hidden');
+          $('drawer-toc-panel').classList.add('hidden');
+          $('drawer-tab-bookmarks').style.borderColor = 'var(--accent)';
+          $('drawer-tab-bookmarks').style.color = 'var(--text)';
+          $('drawer-tab-toc').style.borderColor = 'transparent';
+          $('drawer-tab-toc').style.color = 'var(--text-muted)';
+          renderDrawerBookmarks();
+        });
+
+        // Book search form
+        $('book-search-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          runBookSearch($('book-search-input').value);
+        });
+
+        // Dictionary controls
+        $('dict-search-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          lookupWord($('dict-manual-input').value, false);
+        });
+        $('dict-speak-btn').addEventListener('click', () => {
+          speakWord(state.dictCurrentWord, state.dictCurrentEntry?.audioUrl || '');
+        });
+        $('dict-save-btn').addEventListener('click', toggleSaveCurrentWord);
+        $('dict-retry-btn').addEventListener('click', () => lookupWord(state.dictCurrentWord, true));
+        $('dict-refresh-btn').addEventListener('click', () => lookupWord(state.dictCurrentWord, true));
+
+        // Aa Typography controls
+        $('aa-size-slider').addEventListener('input', (e) => {
+          state.prefs.fontSize = Number(e.target.value);
+          applyPrefs();
+        });
+        $('aa-size-dec').addEventListener('click', () => {
+          state.prefs.fontSize = Math.max(14, state.prefs.fontSize - 1);
+          applyPrefs();
+        });
+        $('aa-size-inc').addEventListener('click', () => {
+          state.prefs.fontSize = Math.min(28, state.prefs.fontSize + 1);
+          applyPrefs();
+        });
+        $('aa-lh-slider').addEventListener('input', (e) => {
+          state.prefs.lineHeight = Number(e.target.value);
+          applyPrefs();
+        });
+        document.querySelectorAll('.aa-font-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.prefs.font = btn.dataset.font;
+            applyPrefs();
+          });
+        });
+        document.querySelectorAll('.aa-align-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.prefs.align = btn.dataset.align;
+            applyPrefs();
+          });
+        });
+        document.querySelectorAll('.aa-width-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.prefs.width = btn.dataset.width;
+            applyPrefs();
+          });
+        });
+        $('toggle-copy-mode').addEventListener('click', () => {
+          state.prefs.copyMode = !state.prefs.copyMode;
+          applyPrefs();
+          showToast(state.prefs.copyMode ? 'Copy mode ON (normal selection)' : 'Read mode ON (hold word to define)');
+        });
+        $('toggle-wake-lock').addEventListener('click', () => {
+          state.prefs.wakeLock = !state.prefs.wakeLock;
+          applyPrefs();
+          syncWakeLock();
+          if (state.prefs.wakeLock && !('wakeLock' in navigator)) {
+            showToast('Screen Wake Lock is not supported on this browser');
+          } else {
+            showToast(state.prefs.wakeLock ? 'Screen will stay awake' : 'Screen wake lock off');
+          }
+        });
+        $('toggle-hide-hf').addEventListener('click', () => {
+          state.prefs.hideHF = !state.prefs.hideHF;
+          applyPrefs();
+          showToast(state.prefs.hideHF ? 'Running headers & footers hidden' : 'Showing headers & footers');
+        });
+
+        // Confirm modal
+        $('confirm-cancel-btn').addEventListener('click', () => {
+          state.confirmCallback = null;
+          closeAllOverlays();
+        });
+        $('confirm-ok-btn').addEventListener('click', async () => {
+          const cb = state.confirmCallback;
+          state.confirmCallback = null;
+          closeAllOverlays();
+          if (cb) await cb();
+        });
+
+        // Auto-hide chrome & debounced scroll memory
+        window.addEventListener('scroll', () => {
+          if ($('reader-view').classList.contains('hidden')) return;
+          const y = window.scrollY;
+          if (!state.activeOverlay) {
+            if (y > state.lastScrollY + 18 && y > 120) {
+              setChromeHidden(true);
+            } else if (y < state.lastScrollY - 18 || y < 60) {
+              setChromeHidden(false);
+            }
+          }
+          state.lastScrollY = y;
+          scheduleScrollSave();
+        }, { passive: true });
+
+        // Persist exact scroll & page on lifecycle events
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'hidden') {
+            saveReadingProgressImmediate();
+          } else if (document.visibilityState === 'visible') {
+            syncWakeLock();
+          }
+        });
+        window.addEventListener('pagehide', saveReadingProgressImmediate);
+        window.addEventListener('beforeunload', saveReadingProgressImmediate);
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape' && state.activeOverlay) {
+            closeAllOverlays();
+            return;
+          }
+          if ($('reader-view').classList.contains('hidden') || state.activeOverlay) return;
+          if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+          if (e.key === 'ArrowRight') {
+            goNextBatch();
+          } else if (e.key === 'ArrowLeft') {
+            goPrevBatch();
+          }
+        });
+
+        setupDictionaryGestures();
+      }
+
+      // ==================== INIT ====================
+      applyTheme(state.theme);
+      applyPrefs();
+      initEvents();
+      loadData();
+    })();
+  </script>
+</body>
+</html>
